@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend (ruff / pyright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Lint & Format
+        run: |
+          uv run ruff check apps/api
+          uv run ruff format --check apps/api
+      - name: Type check
+        run: uv run pyright
+
+  web:
+    name: Web & Agents (biome / tsc / ui-guard)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: |
+          npm ci --ignore-scripts
+          npm ci --prefix apps/web-next
+          npm ci --prefix apps/agents
+      - name: Format & Lint
+        run: npx --no-install biome check apps/web-next apps/agents
+      - name: Frontend type check
+        working-directory: apps/web-next
+        run: npx tsc -p tsconfig.app.json --noEmit
+      - name: UI guard
+        working-directory: apps/web-next
+        run: npm run lint:ui
+      - name: Agents type check
+        working-directory: apps/agents
+        run: npx tsc --noEmit
+
+  rules:
+    name: Repo Guards (file size / gitleaks / semgrep)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: File size guard
+        run: git ls-files -z -- apps/api apps/web-next/src apps/agents | xargs -0 python3 scripts/check_file_size.py
+      - name: Secret scan (gitleaks)
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz -C /usr/local/bin gitleaks
+          gitleaks detect --source . --no-banner
+      - name: Semgrep rules
+        run: |
+          pip install semgrep==1.188.0
+          semgrep scan --config .semgrep/rules --error

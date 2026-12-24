@@ -1,0 +1,107 @@
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "@astryxdesign/richtext/richtext.css";
+
+html,
+body,
+#root {
+  height: 100%;
+  min-height: 0;
+}
+
+/*
+ * 根视口常驻滚动条槽位：应用是内层滚动设计，但第三方库（如 mermaid）可能临时把节点
+ * 挂到 body 上撑高文档。stable 让根滚动条的出现/消失不再改变内容宽度，避免百分比
+ * 宽度布局（如工作台左右分栏）随滚动条抖动重排。它只预留槽位，不画轨道、不裁剪内容，
+ * 真正溢出时仍落在该槽位内正常滚动（overflow 保持 visible）。
+ */
+html {
+  scrollbar-gutter: stable;
+  /*
+   * 槽位本身不画任何东西，留空会露出一条白色画布缝（应用外壳底色是浅灰）。
+   * 用外壳同色令牌给画布铺底，缝就看不见了；令牌带 light-dark()，暗色模式自动跟随，
+   * 也不需要在这里重复写死颜色。
+   */
+  background-color: var(--color-background-body);
+}
+
+body {
+  font-family:
+    "PingFang SC", -apple-system, BlinkMacSystemFont, "Hiragino Sans GB",
+    "Microsoft YaHei", "Source Han Sans SC", "Noto Sans CJK SC", "Noto Sans SC",
+    "Helvetica Neue", Arial, sans-serif;
+  font-size: var(--text-body-size, 0.875rem);
+  line-height: var(--text-body-leading, 1.57142857);
+  line-break: strict;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* 中文避免机械斜体 */
+em,
+i {
+  font-style: normal;
+}
+
+[data-astryx-theme="atomicreqcn"] {
+  line-break: strict;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  /* 统一原生滚动条表现：细条 + 透明轨道 + 淡滑块（颜色随 scrollbar-color 继承） */
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+/* scrollbar-width 不继承，补一条全局细条，保证表格/右栏等自建滚动容器一致 */
+[data-astryx-theme="atomicreqcn"] * {
+  scrollbar-width: thin;
+}
+
+[data-astryx-theme="atomicreqcn"] h1,
+[data-astryx-theme="atomicreqcn"] h2,
+[data-astryx-theme="atomicreqcn"] h3,
+[data-astryx-theme="atomicreqcn"] h4,
+[data-astryx-theme="atomicreqcn"] p,
+[data-astryx-theme="atomicreqcn"] td,
+[data-astryx-theme="atomicreqcn"] th,
+[data-astryx-theme="atomicreqcn"] li,
+[data-astryx-theme="atomicreqcn"] span,
+[data-astryx-theme="atomicreqcn"] a {
+  line-break: strict;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-astryx-theme="atomicreqcn"] em {
+  font-style: normal;
+  color: var(--color-text-info);
+  font-weight: 500;
+}
+
+/*
+ * secondary 按钮真正做成「描边按钮」。
+ * 主题里给 button variant:secondary 写的是「卡片底 + 1px 边框」，但组件覆盖在
+ * @layer astryx-theme 里，会输给 Astryx 核心原子类，所以实测是 border: 0px、底色是核心的
+ * 中性灰 #f4f6f9——「像按钮但不抢主按钮焦点」这一级其实并不存在，大家只能退回纯文字 ghost。
+ * 这里改两个不会输的值：核心 secondary 的底色读 --color-neutral（换成卡片底），描边用 inset
+ * box-shadow（不占布局尺寸，也没有核心规则竞争）。实测：白底 + 1px #e6e9ef 描边。
+ */
+[data-astryx-theme="atomicreqcn"] .astryx-button[data-variant="secondary"] {
+  --color-neutral: var(--color-background-card);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+/*
+ * 多选胶囊（ToggleButton）的选中态。
+ * 官方选中底色读 --color-overlay-pressed（本主题是 8% 浅灰），而且选中时会把按钮的
+ * 文字色 class 换成 forced-colors 专用的那条，于是普通模式下文字退回继承色（黑），
+ * 结果就是「选中了只有一个灰底」，看不出选中。
+ * 2026-12-04 龙哥定的表达：选中标签（浅蓝底 + 蓝框 + 深蓝字）——实色蓝底白字虽然醒目，
+ * 但和主按钮、蓝色勾选框撞色，看起来像主按钮；浅蓝标签读起来是「被选中的标签」。
+ * 三个值都走主题令牌，暗色模式自动跟随；描边用 inset box-shadow，不占布局尺寸。
+ * 限定在带 .terminal-pill 的胶囊上（新建项目弹窗的终端多选），其余 ToggleButton 不动。
+ */
+[data-astryx-theme="atomicreqcn"] .terminal-pill[data-is-pressed="true"] {
+  --color-overlay-pressed: var(--color-background-blue);
+  color: var(--color-text-blue);
+  box-shadow: inset 0 0 0 1px var(--color-border-blue);
+}

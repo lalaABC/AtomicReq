@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>移动端预览</title>
+
+  <script>
+    window.__MOBILE_SHELL_CFG__ = window.__MOBILE_SHELL_CFG__ || {
+      pid: '',
+      filesBase: '',
+      projectTitle: '移动端预览',
+      mobileVariant: 'miniapp',
+      initialPage: '',
+      navItems: [],
+      annotate: false,
+      runId: '',
+    };
+  </script>
+
+  <link rel="stylesheet" href="/static/vendor/fontawesome-all.min.css">
+  <script src="/static/vendor/lucide.min.js"></script>
+
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #ffffff;
+      color: #111827;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    :root {
+      --shell-bg: #ffffff;
+      --shell-surface: #ffffff;
+      --shell-text: #111827;
+      --shell-muted: #6b7280;
+      --shell-border: rgba(15, 23, 42, 0.08);
+      --shell-accent: #2563eb;
+      --shell-accent-soft: rgba(37, 99, 235, 0.11);
+    }
+
+    .mobile-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      background: var(--shell-bg);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* ── 状态栏（miniapp / app 共用，44px） ── */
+    .shell-statusbar {
+      height: 44px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      background: var(--shell-surface);
+      color: var(--shell-text);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .shell-statusbar-icons {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--shell-text);
+    }
+
+    /* ── 顶部导航栏 ── */
+    .shell-navbar {
+      height: 44px;
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: 96px 1fr 96px;
+      align-items: center;
+      padding: 0 12px;
+      background: var(--shell-surface);
+      border-bottom: 1px solid var(--shell-border);
+    }
+
+    .mobile-shell[data-variant="h5"] .shell-navbar {
+      height: 46px;
+      grid-template-columns: 48px 1fr 48px;
+      padding: 0 8px;
+    }
+
+    .mobile-shell[data-variant="app"] .shell-navbar {
+      height: 44px;
+      grid-template-columns: 52px 1fr 52px;
+      padding: 0 10px;
+    }
+
+    .shell-nav-left,
+    .shell-nav-right {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .shell-nav-right {
+      justify-content: flex-end;
+    }
+
+    .shell-icon-btn {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--shell-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.15s ease, opacity 0.15s ease, color 0.15s ease;
+    }
+
+    .shell-icon-btn:hover:not(:disabled) {
+      background: rgba(15, 23, 42, 0.06);
+    }
+
+    .shell-icon-btn:active:not(:disabled) {
+      background: rgba(15, 23, 42, 0.12);
+    }
+
+    .shell-icon-btn.is-muted,
+    .shell-icon-btn:disabled {
+      opacity: 0.32;
+      cursor: default;
+    }
+
+    .shell-nav-title {
+      text-align: center;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--shell-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 4px;
+    }
+
+    /* ── 微信小程序胶囊按钮 ── */
+    .wechat-capsule {
+      display: inline-flex;
+      align-items: center;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      background: rgba(255, 255, 255, 0.85);
+      overflow: hidden;
+    }
+
+    .wechat-capsule-btn {
+      width: 42px;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--shell-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .wechat-capsule-btn:hover {
+      background: rgba(15, 23, 42, 0.05);
+    }
+
+    .wechat-capsule-divider {
+      width: 1px;
+      height: 16px;
+      background: rgba(15, 23, 42, 0.14);
+      flex-shrink: 0;
+    }
+
+    /* ── 中间内容区 iframe ── */
+    .shell-content {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: #f8fafc;
+      overflow: hidden;
+    }
+
+    .shell-page-frame {
+      position: absolute;
+      inset: 0;
+      border: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: transparent;
+      transition: opacity 0.14s ease;
+    }
+
+    .shell-page-frame.is-buffer {
+      opacity: 0;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .shell-page-frame.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+      z-index: 1;
+    }
+
+    .shell-empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 24px;
+      text-align: center;
+      background: #f8fafc;
+      color: #64748b;
+    }
+
+    .shell-empty.is-hidden {
+      display: none;
+    }
+
+    .shell-empty-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: rgba(37, 99, 235, 0.1);
+      color: var(--shell-accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .shell-empty-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: #1e293b;
+    }
+
+    .shell-empty-desc {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #64748b;
+      max-width: 240px;
+    }
+
+    /* ── 底部 App 风格 TabBar ── */
+    .shell-tabbar {
+      min-height: 60px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-evenly;
+      gap: 4px;
+      background: #ffffff;
+      border-top: 1px solid var(--shell-border);
+      box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.05);
+      padding: 6px 14px 6px;
+      position: relative;
+      z-index: 10;
+    }
+
+    /* H5 无系统 Home Indicator 时，预留底部安全内边距以避开手机外框底部圆角 */
+    .mobile-shell[data-variant="h5"] .shell-tabbar {
+      min-height: 66px;
+      padding: 6px 16px 12px;
+    }
+
+    .mobile-shell[data-variant="app"] .shell-tabbar {
+      min-height: 60px;
+      padding: 6px 14px 4px;
+    }
+
+    .shell-tabbar.is-hidden {
+      display: none;
+    }
+
+    .shell-tab-item {
+      flex: 1;
+      min-width: 0;
+      max-width: 112px;
+      border: 0;
+      padding: 2px 4px;
+      background: transparent;
+      color: var(--shell-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: color 0.16s ease, transform 0.12s ease;
+    }
+
+    .shell-tab-item:active {
+      transform: scale(0.95);
+    }
+
+    .shell-tab-item:hover {
+      color: var(--shell-text);
+    }
+
+    .shell-tab-item.is-active {
+      color: var(--shell-accent);
+    }
+
+    .shell-tab-icon {
+      width: 44px;
+      height: 28px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      line-height: 1;
+      transition: background-color 0.16s ease, transform 0.16s ease;
+    }
+
+    .shell-tab-item.is-active .shell-tab-icon {
+      background: var(--shell-accent-soft);
+      transform: translateY(-1px);
+    }
+
+    .shell-tab-icon svg {
+      width: 19px;
+      height: 19px;
+      stroke-width: 1.8;
+    }
+
+    .shell-tab-item.is-active .shell-tab-icon svg {
+      stroke-width: 2.2;
+    }
+
+    .shell-tab-label {
+      font-size: 11px;
+      line-height: 1.15;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .shell-tab-item.is-active .shell-tab-label {
+      font-weight: 600;
+    }
+
+    /* ── iOS Home Indicator 安全区 ── */
+    .shell-home-indicator {
+      height: 22px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--shell-surface);
+    }
+
+    .shell-home-pill {
+      width: 134px;
+      height: 5px;
+      border-radius: 999px;
+      background: #111827;
+      opacity: 0.85;
+    }
+
+    .is-hidden {
+      display: none !important;
+    }
+
+    /* 按服务端首帧写入的 data-variant 直接显隐各端壳体元素，避免脚本执行前闪出小程序状态栏/胶囊 */
+    .mobile-shell[data-variant="h5"] .shell-statusbar,
+    .mobile-shell[data-variant="h5"] .shell-home-indicator {
+      display: none;
+    }
+    .mobile-shell:not([data-variant="miniapp"]) .wechat-capsule {
+      display: none;
+    }
+    .mobile-shell:not([data-variant="h5"]) #h5RefreshBtn {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="mobileShell" class="mobile-shell" data-variant="miniapp">
+    <!-- 顶部状态栏（miniapp / app） -->
+    <div id="shellStatusBar" class="shell-statusbar">
+      <span>9:41</span>
+      <span class="shell-statusbar-icons" aria-hidden="true">
+        <!-- 信号 -->
+        <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor">
+          <rect x="0" y="8" width="3" height="4" rx="0.8"/>
+          <rect x="4.5" y="5.5" width="3" height="6.5" rx="0.8"/>
+          <rect x="9" y="3" width="3" height="9" rx="0.8"/>
+          <rect x="13.5" y="0" width="3" height="12" rx="0.8"/>
+        </svg>
+        <!-- WiFi -->
+        <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+          <path d="M1.5 4.2a9.8 9.8 0 0 1 13 0"/>
+          <path d="M4.2 7a6 6 0 0 1 7.6 0"/>
+          <circle cx="8" cy="10" r="1.1" fill="currentColor" stroke="none"/>
+        </svg>
+        <!-- 电量 -->
+        <svg width="24" height="12" viewBox="0 0 25 12" fill="none">
+          <rect x="0.75" y="1" width="20.5" height="10" rx="2.5" stroke="currentColor" stroke-width="1.3"/>
+          <rect x="2.5" y="2.8" width="16.5" height="6.4" rx="1.2" fill="currentColor"/>
+          <path d="M22.5 4.2v3.6a1.4 1.4 0 0 0 0-3.6z" fill="currentColor"/>
+        </svg>
+      </span>
+    </div>
+
+    <!-- 顶部导航栏 -->
+    <header id="shellNavBar" class="shell-navbar">
+      <div class="shell-nav-left">
+        <button id="shellBackBtn" type="button" class="shell-icon-btn is-hidden" title="返回" aria-label="返回">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 18l-6-6 6-6"/>
+          </svg>
+        </button>
+      </div>
+      <div id="shellTitle" class="shell-nav-title">移动端预览</div>
+      <div class="shell-nav-right">
+        <!-- 微信小程序胶囊按钮 -->
+        <div id="wechatCapsule" class="wechat-capsule" aria-label="小程序菜单">
+          <button id="capsuleMoreBtn" type="button" class="wechat-capsule-btn" title="更多" aria-label="更多">
+            <svg width="18" height="16" viewBox="0 0 24 16" fill="currentColor">
+              <circle cx="5" cy="8" r="1.7"/>
+              <circle cx="12" cy="8" r="2.3"/>
+              <circle cx="19" cy="8" r="1.7"/>
+            </svg>
+          </button>
+          <span class="wechat-capsule-divider" aria-hidden="true"></span>
+          <button id="capsuleCloseBtn" type="button" class="wechat-capsule-btn" title="回到首页" aria-label="回到首页">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <circle cx="12" cy="12" r="8"/>
+              <circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
+        </div>
+        <!-- H5 刷新按钮 -->
+        <button id="h5RefreshBtn" type="button" class="shell-icon-btn" title="刷新当前页" aria-label="刷新当前页">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+            <path d="M21 3v6h-6"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 中间业务页面内容区（双缓冲 iframe 零闪烁切换） -->
+    <main id="shellContent" class="shell-content">
+      <iframe id="mobilePageFrame" class="shell-page-frame is-visible" sandbox="allow-scripts allow-forms" src="about:blank"></iframe>
+      <div id="shellEmpty" class="shell-empty is-hidden">
+        <div class="shell-empty-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6" y="2" width="12" height="20" rx="2.5"/>
+            <line x1="10" y1="18.5" x2="14" y2="18.5"/>
+          </svg>
+        </div>
+        <p class="shell-empty-title" id="shellEmptyTitle">暂无移动端页面</p>
+        <p class="shell-empty-desc" id="shellEmptyDesc">当前项目尚未配置可展示的移动端业务页面。</p>
+      </div>
+    </main>
+
+    <!-- 底部 TabBar -->
+    <nav id="shellTabBar" class="shell-tabbar is-hidden" aria-label="底部导航"></nav>
+
+    <!-- 底部 Home Indicator 安全区（miniapp / app） -->
+    <div id="shellHomeIndicator" class="shell-home-indicator" aria-hidden="true">
+      <div class="shell-home-pill"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var cfg = window.__MOBILE_SHELL_CFG__ || {};
+      var urlParams = new URLSearchParams(window.location.search);
+
+      var variant = String(cfg.mobileVariant || 'miniapp').toLowerCase();
+      if (variant !== 'miniapp' && variant !== 'h5' && variant !== 'app') {
+        variant = 'miniapp';
+      }
+
+      var runId = String(cfg.runId || urlParams.get('run_id') || '');
+      var annotateEnabled = Boolean(cfg.annotate) || /[?&]annotate=1\b/.test(window.location.search);
+      var navItems = Array.isArray(cfg.navItems) ? cfg.navItems : [];
+      var visibleItems = navItems.filter(function (item) { return item && !item.navHidden; });
+      var tabItems = visibleItems.slice(0, 5);
+
+      var shellEl = document.getElementById('mobileShell');
+      var statusBarEl = document.getElementById('shellStatusBar');
+      var backBtnEl = document.getElementById('shellBackBtn');
+      var titleEl = document.getElementById('shellTitle');
+      var wechatCapsuleEl = document.getElementById('wechatCapsule');
+      var capsuleCloseBtnEl = document.getElementById('capsuleCloseBtn');
+      var h5RefreshBtnEl = document.getElementById('h5RefreshBtn');
+      var frameEl = document.getElementById('mobilePageFrame');
+      var shellContentEl = document.getElementById('shellContent');
+      var pendingFrameEl = null;
+      var loadSeq = 0;
+      var emptyEl = document.getElementById('shellEmpty');
+      var emptyTitleEl = document.getElementById('shellEmptyTitle');
+      var emptyDescEl = document.getElementById('shellEmptyDesc');
+      var tabBarEl = document.getElementById('shellTabBar');
+      var homeIndicatorEl = document.getElementById('shellHomeIndicator');
+
+      var activePageId = '';
+      var navHistory = [];
+
+      function applyVariantChrome() {
+        shellEl.setAttribute('data-variant', variant);
+        var theme = cfg.preferences && cfg.preferences.theme;
+        if (theme && typeof theme.accentHex === 'string' && /^#[0-9a-fA-F]{6}$/.test(theme.accentHex)) {
+          document.documentElement.style.setProperty('--shell-accent', theme.accentHex);
+          var soft = typeof theme.accentSoftHex === 'string' && /^#[0-9a-fA-F]{6}$/.test(theme.accentSoftHex)
+            ? theme.accentSoftHex
+            : ('color-mix(in srgb, ' + theme.accentHex + ' 13%, transparent)');
+          document.documentElement.style.setProperty('--shell-accent-soft', soft);
+        }
+      }
+
+      function findItemById(pageId) {
+        if (!pageId) return null;
+        for (var i = 0; i < navItems.length; i++) {
+          if (navItems[i] && navItems[i].id === pageId) return navItems[i];
+        }
+        return null;
+      }
+
+      function isTabBarPage(pageId) {
+        for (var i = 0; i < tabItems.length; i++) {
+          if (tabItems[i].id === pageId) return true;
+        }
+        return false;
+      }
+
+      function resolvePageUrl(item) {
+        if (!item) return '';
+        if (item.url) return String(item.url);
+        if (!item.file) return '';
+        var file = String(item.file).replace(/^\.\//, '');
+        var rel = file.indexOf('pages/') === 0 ? file : ('pages/' + file);
+        var base = String(cfg.filesBase || '');
+        if (base && base.charAt(base.length - 1) !== '/') base += '/';
+        return base + rel;
+      }
+
+      function buildIframeUrl(rawUrl, cacheBust) {
+        if (!rawUrl) return '';
+        var url = String(rawUrl);
+        if (runId && !/[?&]run_id=/.test(url)) {
+          url += (url.indexOf('?') >= 0 ? '&' : '?') + 'run_id=' + encodeURIComponent(runId);
+        }
+        if (annotateEnabled && !/[?&]annotate=1\b/.test(url)) {
+          url += (url.indexOf('?') >= 0 ? '&' : '?') + 'annotate=1';
+        }
+        if (cacheBust) {
+          url = url
+            .replace(/([?&])_t=\d+(&?)/, function (_, sep, tail) { return tail ? sep : ''; })
+            .replace(/[?&]$/, '');
+          url += (url.indexOf('?') >= 0 ? '&' : '?') + '_t=' + Date.now();
+        }
+        return url;
+      }
+
+      function createTabIconEl(icon) {
+        var wrap = document.createElement('span');
+        wrap.className = 'shell-tab-icon';
+        wrap.setAttribute('aria-hidden', 'true');
+        var raw = String(icon || '').trim();
+        if (/\bfa-[a-z0-9-]+/i.test(raw)) {
+          var iEl = document.createElement('i');
+          var hasStylePrefix = /\b(fa-solid|fa-regular|fa-light|fa-thin|fa-duotone|fa-brands|fas|far|fal|fab)\b/.test(raw);
+          iEl.className = hasStylePrefix ? raw : ('fa-solid ' + raw);
+          wrap.appendChild(iEl);
+          return wrap;
+        }
+        if (/^[a-z][a-z0-9-]*$/.test(raw)) {
+          var lucideEl = document.createElement('i');
+          lucideEl.setAttribute('data-lucide', raw);
+          wrap.appendChild(lucideEl);
+          return wrap;
+        }
+        var fallbackEl = document.createElement('i');
+        fallbackEl.setAttribute('data-lucide', 'layout-grid');
+        wrap.appendChild(fallbackEl);
+        return wrap;
+      }
+
+      function renderTabBar() {
+        tabBarEl.innerHTML = '';
+        tabItems.forEach(function (item) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'shell-tab-item';
+          btn.setAttribute('data-page-id', item.id);
+          btn.setAttribute('title', item.title || item.id);
+
+          btn.appendChild(createTabIconEl(item.icon));
+
+          var label = document.createElement('span');
+          label.className = 'shell-tab-label';
+          label.textContent = item.tabLabel || item.title || item.id;
+          btn.appendChild(label);
+
+          btn.addEventListener('click', function () {
+            navigateTo(item.id, { reportToParent: true, resetHistory: true });
+          });
+
+          tabBarEl.appendChild(btn);
+        });
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          try { window.lucide.createIcons({ attrs: { 'stroke-width': 1.85 } }); } catch (e) { /* 忽略 */ }
+        }
+      }
+
+      function syncChromeState() {
+        var currentItem = findItemById(activePageId);
+        var isTabPage = isTabBarPage(activePageId);
+        var isSubPage = Boolean(activePageId) && !isTabPage;
+        var hasHistory = navHistory.length > 1;
+
+        var pageTitle = (currentItem && currentItem.title) || cfg.projectTitle || '移动端预览';
+        titleEl.textContent = pageTitle;
+        document.title = pageTitle;
+
+        // 底部 TabBar 显隐：进入非 TabBar 子页自动隐藏；H5 仅在主页面 >= 2 个时显示
+        var showTabBar = !isSubPage && (variant === 'h5' ? tabItems.length >= 2 : tabItems.length > 0);
+        tabBarEl.classList.toggle('is-hidden', !showTabBar);
+
+        // 左上角返回按钮：
+        // - miniapp / app：进入非 TabBar 子页时亮起显示，TabBar 主页隐藏占位
+        // - h5：始终保留左侧返回按钮，处于子页或存在历史记录时可点击高亮，根页置灰
+        if (variant === 'h5') {
+          var canGoBack = isSubPage || hasHistory;
+          backBtnEl.classList.remove('is-hidden');
+          backBtnEl.classList.toggle('is-muted', !canGoBack);
+          backBtnEl.disabled = !canGoBack;
+        } else {
+          backBtnEl.classList.toggle('is-hidden', !isSubPage);
+          backBtnEl.classList.remove('is-muted');
+          backBtnEl.disabled = !isSubPage;
+        }
+
+        // 高亮当前 TabBar 项
+        var tabButtons = tabBarEl.querySelectorAll('.shell-tab-item');
+        for (var i = 0; i < tabButtons.length; i++) {
+          var btn = tabButtons[i];
+          btn.classList.toggle('is-active', btn.getAttribute('data-page-id') === activePageId);
+        }
+      }
+
+      function showEmptyState(title, desc) {
+        frameEl.classList.add('is-hidden');
+        frameEl.src = 'about:blank';
+        emptyTitleEl.textContent = title || '暂无移动端页面';
+        emptyDescEl.textContent = desc || '当前项目尚未配置可展示的移动端业务页面。';
+        emptyEl.classList.remove('is-hidden');
+      }
+
+      function sendAnnotateState(targetFrame) {
+        if (!targetFrame || !targetFrame.contentWindow) return;
+        var src = targetFrame.getAttribute('src') || '';
+        if (!src || src === 'about:blank') return;
+        try {
+          targetFrame.contentWindow.postMessage(
+            { source: 'proto-annotate-host', type: annotateEnabled ? 'enable' : 'disable' },
+            '*'
+          );
+        } catch (e) { /* 沙箱限制静默跳过 */ }
+      }
+
+      function loadActiveFrame(cacheBust) {
+        var item = findItemById(activePageId);
+        var rawUrl = resolvePageUrl(item);
+        if (!item || !rawUrl) {
+          showEmptyState(
+            item ? (item.title || item.id) : '暂无移动端页面',
+            item ? ('未配置页面地址 — ' + item.id) : '当前项目尚未配置可展示的移动端业务页面。'
+          );
+          return;
+        }
+        emptyEl.classList.add('is-hidden');
+        var nextUrl = buildIframeUrl(rawUrl, Boolean(cacheBust));
+        var currentSrc = frameEl ? (frameEl.getAttribute('src') || '') : '';
+
+        // 首次加载（当前为 about:blank）直接复用主 iframe；后续切页/热刷新采用双缓冲 iframe 消除白屏闪烁
+        if (!currentSrc || currentSrc === 'about:blank') {
+          frameEl.classList.remove('is-hidden');
+          frameEl.src = nextUrl;
+          return;
+        }
+
+        if (pendingFrameEl && pendingFrameEl.parentNode) {
+          pendingFrameEl.parentNode.removeChild(pendingFrameEl);
+          pendingFrameEl = null;
+        }
+        var seq = ++loadSeq;
+        var nextFrame = document.createElement('iframe');
+        nextFrame.setAttribute('sandbox', 'allow-scripts allow-forms');
+        nextFrame.className = 'shell-page-frame is-buffer';
+
+        var promoted = false;
+        function promoteFrame() {
+          if (promoted) return;
+          promoted = true;
+          if (seq !== loadSeq) {
+            if (nextFrame.parentNode) nextFrame.parentNode.removeChild(nextFrame);
+            return;
+          }
+          var oldFrame = frameEl;
+          nextFrame.id = 'mobilePageFrame';
+          nextFrame.className = 'shell-page-frame is-visible';
+          frameEl = nextFrame;
+          pendingFrameEl = null;
+          sendAnnotateState(nextFrame);
+          if (oldFrame && oldFrame !== nextFrame && oldFrame.parentNode) {
+            window.setTimeout(function () {
+              if (oldFrame.parentNode) oldFrame.parentNode.removeChild(oldFrame);
+            }, 160);
+          }
+        }
+
+        nextFrame.addEventListener('load', promoteFrame, { once: true });
+        window.setTimeout(promoteFrame, 1500);
+        pendingFrameEl = nextFrame;
+        shellContentEl.insertBefore(nextFrame, emptyEl);
+        nextFrame.src = nextUrl;
+      }
+
+      function reportPageNavigate(pageId) {
+        try {
+          window.parent.postMessage({
+            source: 'proto-shell',
+            type: 'page-navigate',
+            pageId: pageId,
+          }, '*');
+        } catch (e) { /* 跨沙箱静默跳过 */ }
+      }
+
+      function navigateTo(pageId, options) {
+        var opts = options || {};
+        var target = findItemById(pageId);
+        if (!target) return;
+
+        var changed = activePageId !== target.id;
+        activePageId = target.id;
+
+        if (opts.resetHistory || isTabBarPage(target.id)) {
+          navHistory = [target.id];
+        } else if (!navHistory.length || navHistory[navHistory.length - 1] !== target.id) {
+          navHistory.push(target.id);
+        }
+
+        syncChromeState();
+        if (changed || opts.forceLoad) {
+          loadActiveFrame(false);
+        }
+        if (opts.reportToParent) {
+          reportPageNavigate(target.id);
+        }
+      }
+
+      function reloadCurrentPage(targetPageId) {
+        if (!activePageId || !targetPageId || targetPageId !== activePageId) return;
+        loadActiveFrame(true);
+      }
+
+      // 返回按钮点击
+      backBtnEl.addEventListener('click', function () {
+        if (backBtnEl.disabled) return;
+        if (navHistory.length > 1) {
+          navHistory.pop();
+          var prevId = navHistory[navHistory.length - 1];
+          activePageId = prevId;
+          syncChromeState();
+          loadActiveFrame(false);
+          reportPageNavigate(prevId);
+          return;
+        }
+        if (tabItems.length > 0 && !isTabBarPage(activePageId)) {
+          navigateTo(tabItems[0].id, { reportToParent: true, resetHistory: true, forceLoad: true });
+        }
+      });
+
+      // H5 右侧刷新按钮
+      h5RefreshBtnEl.addEventListener('click', function () {
+        reloadCurrentPage(activePageId);
+      });
+
+      // 小程序胶囊右圆点：回到首个 Tab 页
+      capsuleCloseBtnEl.addEventListener('click', function () {
+        if (tabItems.length > 0 && activePageId !== tabItems[0].id) {
+          navigateTo(tabItems[0].id, { reportToParent: true, resetHistory: true });
+        }
+      });
+
+      // 内层页面加载完成时自动补发一次打点状态
+      frameEl.addEventListener('load', function () {
+        sendAnnotateState(frameEl);
+      });
+
+      // 接收宿主与内层业务页消息
+      window.addEventListener('message', function (event) {
+        var data = event.data || {};
+        var fromInner = Boolean(
+          (frameEl && event.source === frameEl.contentWindow) ||
+          (pendingFrameEl && event.source === pendingFrameEl.contentWindow)
+        );
+        if (data.source === 'proto-shell' && data.type === 'page-navigate-request' && data.pageId && fromInner) {
+          var targetId = String(data.pageId).trim();
+          if (findItemById(targetId)) {
+            navigateTo(targetId, { reportToParent: true });
+          } else {
+            try { window.parent.postMessage(data, '*'); } catch (e) { /* 忽略 */ }
+          }
+          return;
+        }
+        if (
+          (data.source === 'proto-fallback' && data.type === 'preview-expired') ||
+          (data.source === 'proto-shell' && data.type === 'present-exit')
+        ) {
+          if (fromInner) {
+            try { window.parent.postMessage(data, '*'); } catch (e) { /* 忽略 */ }
+          }
+          return;
+        }
+
+        if (data.source === 'proto-annotate-host') {
+          if (data.type === 'enable') annotateEnabled = true;
+          else if (data.type === 'disable') annotateEnabled = false;
+          if (frameEl && frameEl.contentWindow) {
+            try { frameEl.contentWindow.postMessage(data, '*'); } catch (e) { /* 忽略 */ }
+          }
+          return;
+        }
+
+        if (data.source !== 'proto-shell-host') return;
+
+        if (data.type === 'navigate' && data.pageId) {
+          navigateTo(data.pageId, { reportToParent: false });
+          return;
+        }
+
+        if (data.type === 'reload-page') {
+          reloadCurrentPage(data.pageId);
+        }
+      });
+
+      // 纯净演示 Esc 通知宿主退出
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          try { window.parent.postMessage({ source: 'proto-shell', type: 'present-exit' }, '*'); } catch (err) { /* 忽略 */ }
+        }
+      });
+
+      // 初始化
+      applyVariantChrome();
+      renderTabBar();
+
+      var initId = cfg.initialPage || urlParams.get('page') || '';
+      if (!findItemById(initId)) {
+        initId = tabItems.length ? tabItems[0].id : (navItems.length ? navItems[0].id : '');
+      }
+      if (initId) {
+        navigateTo(initId, { reportToParent: false, forceLoad: true });
+      } else {
+        syncChromeState();
+        showEmptyState('暂无移动端页面', '当前项目尚未配置可展示的移动端业务页面。');
+      }
+    })();
+  </script>
+</body>
+</html>

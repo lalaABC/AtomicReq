@@ -1,0 +1,13 @@
+{
+  "name": "atomicreq-dev-tools",
+  "private": true,
+  "license": "MIT",
+  "description": "Root tooling for AtomicReq (lefthook & biome)",
+  "scripts": {
+    "prepare": "lefthook install"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "lefthook": "2.3.1"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "agents",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "pi core 驱动的智能体包：原型生成、需求装配、需求文档、资产成长、闭环审核与工时估算",
+  "bin": {
+    "prototype-agent": "./prototype-agent/src/cli.js"
+  },
+  "scripts": {
+    "generate": "node prototype-agent/src/cli.js",
+    "check": "node --check prototype-agent/src/cli.js && node --check prototype-agent/src/tools.js && node --check prototype-agent/src/session.js && node --check prototype-agent/src/orchestrator.js && node --check shared/src/config.js && node --check closure-review-agent/src/closure-review-cli.js && node --check closure-review-agent/src/closure-review-common.js && node --check closure-review-agent/src/closure-review-scope.js && node --check closure-review-agent/src/closure-review-report.js && node --check closure-review-agent/src/closure-review-sdk.js && node --check requirement-document-agent/src/cli.js",
+    "test": "node --test --test-force-exit shared/test/*.test.mjs prototype-agent/test/*.test.mjs requirement-agent/test/*.test.mjs closure-review-agent/test/*.test.mjs requirement-document-agent/test/*.test.mjs",
+    "models": "PI_CODING_AGENT_DIR=./.pi/agent pi --list-models"
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.5.2"
+  }
+}

@@ -1,0 +1,29 @@
+# gitleaks 配置：默认规则集 + 本仓库补充规则。
+# 实测（2026-12-22）：默认规则拦不住本仓库自定义格式的 SECRET_KEY
+# （51 字符随机串、赋值给 SECRET_KEY 变量），当时真实密钥就是这样进的历史，
+# 所以补一条「密钥类变量被赋字面值」的规则。
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "hardcoded-credential-literal"
+description = "密钥/密码类变量被赋了字面值：真实值只写 .env，代码与示例里必须是占位值"
+regex = '''(?i)(?:secret_key|api_key|apikey|access_token|auth_token|private_key|password|passwd)[a-z_]*\s*(?::\s*str\s*)?=\s*["']([^"']{16,})["']'''
+secretGroup = 1
+entropy = 3.0
+keywords = ["secret", "password", "passwd", "token", "key"]
+
+[allowlist]
+description = "占位值、测试夹具与本地开发用的固定假密码（均已逐个确认为假值）"
+regexes = [
+  '''decision-secret-123''',
+  '''change-me-in-env''',
+  '''test-superuser-pass''',
+]
+paths = [
+  '''apps/api/tests/prototype/test_ai_config\.py''',
+  '''apps/api/tests/test_ar_io420_scope_verification\.py''',
+  '''apps/api/tests/test_rls\.py''',
+  '''scripts/pg_up\.sh''',
+]

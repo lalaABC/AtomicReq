@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>__TITLE__</title>
+<style>
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; font-family: "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif;
+  background: #F5F7FA; color: #1F2329; font-size: 14px; overflow: hidden; }
+.sidebar { width: 248px; flex-shrink: 0; background: #fff; border-right: 1px solid #D9DEE7;
+  display: flex; flex-direction: column; }
+.brand { padding: 16px; border-bottom: 1px solid #D9DEE7; }
+.brand h1 { font-size: 15px; margin: 0 0 4px; }
+.brand p { font-size: 12px; color: #8A94A6; margin: 0; }
+.nav { flex: 1; overflow-y: auto; padding: 8px 0 24px; }
+.nav-group { margin-top: 8px; }
+.nav-title { font-size: 12px; color: #8A94A6; padding: 8px 16px 6px; letter-spacing: .5px; }
+.nav-item { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; text-align: left; padding: 8px 16px; border: none;
+  background: none; font: inherit; color: #5A6472; cursor: pointer; }
+.nav-item:hover { background: #F5F7FA; color: #1F2329; }
+.nav-item.active { background: #E8F0FA; color: #1B5FAA; font-weight: 600;
+  box-shadow: inset 3px 0 0 #1B5FAA; }
+.nav-badge { flex-shrink: 0; font-size: 10px; padding: 1px 6px; border-radius: 8px;
+  background: #EEF1F6; color: #8A94A6; }
+.main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.topbar { height: 48px; flex-shrink: 0; display: flex; align-items: center;
+  justify-content: space-between; padding: 0 20px; background: #fff;
+  border-bottom: 1px solid #D9DEE7; }
+.topbar .crumb { font-size: 13px; color: #5A6472; }
+.topbar .mode { font-size: 12px; color: #8A94A6; }
+.stage { flex: 1; overflow: hidden; position: relative; display: flex; }
+.stage.admin-mode { overflow: auto; }
+.phone-wrap { position: absolute; inset: 0; display: none; align-items: center;
+  justify-content: center; padding: 24px; overflow: hidden; }
+/* 移动端 375×812 单层机身，无刘海装饰，随容器高度等比缩放 */
+.phone { width: 375px; height: 812px; flex-shrink: 0; background: #fff; overflow: hidden;
+  border-radius: 40px; border: 6px solid #1F2329; transform-origin: center center; }
+.scale-wrap { position: absolute; inset: 0; display: none; align-items: center;
+  justify-content: center; background: #0F172A; }
+.scale-wrap.origin { align-items: flex-start; justify-content: flex-start; overflow: auto; }
+/* 大屏/自助终端 1920×1080 设计稿舞台，默认按窗口等比缩放 */
+.scale-host { position: relative; flex-shrink: 0; width: 1920px; height: 1080px;
+  transform-origin: center center; }
+.scale-wrap.origin .scale-host { transform: none !important; margin: 24px; }
+iframe { border: 0; background: #fff; width: 100%; height: 100%; display: block; }
+.scale-toggle { position: absolute; right: 12px; top: 12px; z-index: 5; display: none;
+  gap: 4px; align-items: center; padding: 2px; border-radius: 999px;
+  background: rgba(255,255,255,.92); border: 1px solid #D9DEE7; font-size: 12px; }
+.scale-toggle button { border: none; background: none; font: inherit; color: #5A6472;
+  padding: 3px 10px; border-radius: 999px; cursor: pointer; }
+.scale-toggle button.active { background: #E8F0FA; color: #1B5FAA; font-weight: 600; }
+</style>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><h1>__TITLE__</h1><p>高保真原型 · 离线包</p></div>
+  <nav class="nav" id="nav">__NAV_HTML__</nav>
+</aside>
+<div class="main">
+  <div class="topbar">
+    <span class="crumb" id="crumb"></span><span class="mode" id="mode"></span>
+  </div>
+  <div class="stage" id="stage">
+    <div class="phone-wrap" id="phoneWrap">
+      <div class="phone" id="phone"><iframe id="framePhone" title="preview" sandbox="allow-scripts allow-forms"></iframe></div>
+    </div>
+    <div class="scale-wrap" id="scaleWrap">
+      <div class="scale-host" id="scaleHost"><iframe id="frameScale" title="preview" sandbox="allow-scripts allow-forms"></iframe></div>
+    </div>
+    <div class="scale-toggle" id="scaleToggle">
+      <button type="button" id="scaleFitBtn" class="active">自适应</button>
+      <button type="button" id="scaleOneBtn">100%</button>
+    </div>
+    <iframe id="frameAdmin" style="display:none" title="preview" sandbox="allow-scripts allow-forms"></iframe>
+  </div>
+</div>
+<script>
+// file:// 下无同源沙箱（opaque origin）会拦掉本地 CSS/JS/字体（Chromium 实测报
+// Not allowed to load local resource），所以双击打开时补 allow-same-origin：
+// 浏览器对 file:// 本就按独立源隔离，页面读不到父页面；sandbox 仍禁顶层跳转与弹窗。
+// 走 http(s) 发布时保持无同源沙箱，AI 生成页拿不到宿主 DOM 与存储。
+(function () {
+  if (location.protocol !== 'file:') return;
+  ['framePhone', 'frameScale', 'frameAdmin'].forEach(function (id) {
+    document.getElementById(id).setAttribute('sandbox', 'allow-scripts allow-forms allow-same-origin');
+  });
+})();
+</script>
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  var phoneWrap = document.getElementById('phoneWrap');
+  var phone = document.getElementById('phone');
+  var framePhone = document.getElementById('framePhone');
+  var scaleWrap = document.getElementById('scaleWrap');
+  var scaleHost = document.getElementById('scaleHost');
+  var frameScale = document.getElementById('frameScale');
+  var frameAdmin = document.getElementById('frameAdmin');
+  var scaleToggle = document.getElementById('scaleToggle');
+  var scaleFitBtn = document.getElementById('scaleFitBtn');
+  var scaleOneBtn = document.getElementById('scaleOneBtn');
+  var crumb = document.getElementById('crumb');
+  var mode = document.getElementById('mode');
+  var scaleMode = 'fit';
+  var current = null;
+  var modeLabels = {
+    mobile: '移动端 375', admin: '管理后台 1440',
+    screen: '数据大屏 1920', kiosk: '自助终端 1080'
+  };
+  var DESIGN = { width: 1920, height: 1080 };
+  var PHONE = { width: 375, height: 812 };
+
+  function fitScale() {
+    if (scaleWrap.style.display !== 'flex') return;
+    if (scaleMode === 'one') {
+      scaleHost.style.transform = 'none';
+      scaleWrap.className = 'scale-wrap origin';
+      return;
+    }
+    var scale = Math.min(stage.clientWidth / DESIGN.width, stage.clientHeight / DESIGN.height);
+    scaleHost.style.transform = 'scale(' + scale + ')';
+    scaleWrap.className = 'scale-wrap';
+  }
+  function fitPhone() {
+    if (phoneWrap.style.display !== 'flex') return;
+    var scale = Math.min(
+      phoneWrap.clientWidth / PHONE.width,
+      phoneWrap.clientHeight / PHONE.height
+    );
+    phone.style.transform = 'scale(' + scale + ')';
+  }
+  function refit() { fitScale(); fitPhone(); }
+  if (window.ResizeObserver) new ResizeObserver(refit).observe(stage);
+  window.addEventListener('resize', refit);
+  function setScaleMode(next) {
+    scaleMode = next;
+    scaleFitBtn.className = next === 'fit' ? 'active' : '';
+    scaleOneBtn.className = next === 'one' ? 'active' : '';
+    fitScale();
+  }
+  scaleFitBtn.addEventListener('click', function () { setScaleMode('fit'); });
+  scaleOneBtn.addEventListener('click', function () { setScaleMode('one'); });
+
+  function show(path, channel, title, btn) {
+    if (current) current.classList.remove('active');
+    current = btn;
+    btn.classList.add('active');
+    crumb.textContent = title;
+    mode.textContent = modeLabels[channel] || '桌面视图';
+    phoneWrap.style.display = 'none';
+    scaleWrap.style.display = 'none';
+    scaleToggle.style.display = 'none';
+    frameAdmin.style.display = 'none';
+    if (channel === 'mobile') {
+      stage.className = 'stage';
+      phoneWrap.style.display = 'flex';
+      framePhone.src = path;
+      fitPhone();
+    } else if (channel === 'screen' || channel === 'kiosk') {
+      stage.className = 'stage';
+      scaleWrap.style.display = 'flex';
+      scaleToggle.style.display = 'flex';
+      frameScale.src = path;
+      fitScale();
+    } else {
+      stage.className = 'stage admin-mode';
+      frameAdmin.style.display = 'block';
+      frameAdmin.src = path;
+    }
+  }
+  document.querySelectorAll('.nav-item').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      show(btn.dataset.path, btn.dataset.channel, btn.dataset.title, btn);
+    });
+  });
+  var first = document.querySelector('.nav-item');
+  if (first) first.click();
+})();
+</script>
+</body>
+</html>

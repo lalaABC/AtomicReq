@@ -1,0 +1,1985 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="default">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>管理后台预览</title>
+
+  <script>
+    window.__ADMIN_SHELL_CFG__ = window.__ADMIN_SHELL_CFG__ || {
+      uid: '',
+      pid: '',
+      projectTitle: '管理后台预览',
+      initialPage: '',
+      navGroups: [],
+      preferences: {},
+      runId: '',
+    };
+  </script>
+
+  <!-- Tailwind CSS -->
+  <script src="/static/vendor/tailwindcss.js"></script>
+  <script src="/admin-shell-assets/assets/router.js"></script>
+  <script src="/admin-shell-assets/assets/preferences-controller.js"></script>
+
+  <!-- Font Awesome (icons) -->
+  <link rel="stylesheet" href="/static/vendor/fontawesome-all.min.css">
+
+  <!-- Design Tokens CSS -->
+  <link rel="stylesheet" href="/admin-shell-assets/css/design-tokens.css">
+  <!-- Utility Classes -->
+  <link rel="stylesheet" href="/admin-shell-assets/css/utilities.css">
+
+    <style>
+    /* ============================================================
+       运行时样式（布局/抽屉内部件样式由 Tailwind 类承担，不再保留死样式）
+       ============================================================ */
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: hsl(var(--background));
+    }
+    #app {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+
+    /* Loading screen */
+    #app-loading {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: hsl(var(--background));
+      z-index: 9999;
+      transition: opacity 0.3s;
+    }
+    #app-loading.fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .app-loading-spinner {
+      width: 2rem;
+      height: 2rem;
+      border: 2px solid hsl(var(--border));
+      border-top-color: hsl(var(--primary));
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Content ── */
+    .app-content {
+      flex: 1;
+      overflow: auto;
+      background: hsl(var(--background));
+    }
+
+    /* ── Tabbar ── */
+    .app-tabbar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      background: hsl(var(--card));
+      border-bottom: 1px solid hsl(var(--border));
+      height: var(--tabbar-height, 38px);
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+    .app-tabbar::-webkit-scrollbar { height: 0; }
+    .app-tabbar-tab {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      height: 100%;
+      padding: 0 0.875rem;
+      cursor: pointer;
+      color: hsl(var(--muted-foreground));
+      font-size: 0.8125rem;
+      white-space: nowrap;
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+      flex-shrink: 0;
+      position: relative;
+    }
+    .app-tabbar-tab:hover {
+      color: hsl(var(--foreground));
+      background: hsl(var(--muted) / 0.5);
+    }
+    .app-tabbar-tab.active {
+      color: hsl(var(--primary));
+      border-bottom-color: hsl(var(--primary));
+    }
+    .app-tabbar-tab .tab-close {
+      width: 1rem;
+      height: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      font-size: 0.625rem;
+      opacity: 0;
+      transition: opacity 0.15s, background 0.15s;
+    }
+    .app-tabbar-tab:hover .tab-close { opacity: 1; }
+    .app-tabbar-tab .tab-close:hover {
+      background: hsl(var(--muted));
+    }
+    .app-tabbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.125rem;
+      padding-right: 0.5rem;
+      flex-shrink: 0;
+    }
+
+    .grayscale-mode { filter: grayscale(100%); }
+    .invert-mode { filter: invert(80%); }
+
+    /* ── Toast ── */
+    .app-toast {
+      position: fixed;
+      bottom: 1.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 0.5rem 1.25rem;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      background: hsl(var(--primary));
+      color: hsl(var(--primary-foreground));
+      z-index: 10000;
+      transition: opacity 0.3s;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .app-toast.hidden { opacity: 0; }
+
+    /* ============================================================
+       Preferences Drawer（容器与主体；内部件样式由 Tailwind 类承担）
+       ============================================================ */
+    .pref-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.4);
+      z-index: 49;
+    }
+    .pref-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      height: 100%;
+      width: 420px;
+      max-width: 100%;
+      z-index: 50;
+      background: hsl(var(--card));
+      border-left: 1px solid hsl(var(--border));
+      box-shadow: -8px 0 24px rgba(0, 0, 0, 0.12);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(0);
+      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .pref-drawer.hidden { transform: translateX(100%); }
+
+    /* Drawer Body */
+    .pref-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem 1.25rem;
+    }
+    .pref-body::-webkit-scrollbar { width: 4px; }
+    .pref-body::-webkit-scrollbar-thumb {
+      background: hsl(var(--border));
+      border-radius: 2px;
+    }
+
+    /* Kbd */
+    .kbd {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.125rem 0.375rem;
+      background: hsl(var(--muted));
+      border-radius: 4px;
+      font-size: 0.6875rem;
+      font-family: ui-monospace, monospace;
+      color: hsl(var(--muted-foreground));
+    }
+  </style>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            border: "hsl(var(--border))",
+            background: "hsl(var(--background))",
+            foreground: "hsl(var(--foreground))",
+            primary: {
+              DEFAULT: "hsl(var(--primary))",
+              foreground: "hsl(var(--primary-foreground))",
+            },
+            muted: {
+              DEFAULT: "hsl(var(--muted))",
+              foreground: "hsl(var(--muted-foreground))",
+            },
+            card: {
+              DEFAULT: "hsl(var(--card))",
+            },
+            sidebar: {
+              DEFAULT: "hsl(var(--sidebar))",
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body>
+
+  <!-- Loading -->
+  <div id="app-loading">
+    <div class="app-loading-spinner"></div>
+    <p style="margin-top: 0.75rem; font-size: 0.875rem; color: hsl(var(--muted-foreground));">加载中...</p>
+  </div>
+
+  <!-- Main App -->
+  <div id="app"></div>
+
+  <!-- Preferences Drawer -->
+  <div id="pref-drawer-root"></div>
+
+  <!-- Toast -->
+  <div id="app-toast" class="app-toast hidden"></div>
+
+<script>
+/* ================================================================
+   VbenAdmin Prototype — Pure JS/HTML
+   1:1 compatible with VbenAdmin 5.0 preferences system
+   ================================================================ */
+
+// ── CSS Variables ──────────────────────────────────────────────
+
+const navGroups = window.AppRouter || [];
+
+const BUILTIN_THEMES = {
+  default: { color: '212 100% 45%', name: '默认' },
+  violet:  { color: '262.1 83.3% 57.8%', name: '紫罗兰' },
+  pink:    { color: '346.8 77.2% 49.8%', name: '粉色' },
+  rose:    { color: '0 84.2% 60.2%', name: '玫瑰红' },
+  'sky-blue': { color: '221.2 83.2% 53.3%', name: '天蓝' },
+  'deep-blue': { color: '221.2 83.2% 53.3%', name: '深蓝' },
+  green:   { color: '142.1 76.2% 36.3%', name: '绿色' },
+  'deep-green': { color: '142.4 71.8% 29.2%', name: '深绿' },
+  orange:  { color: '24.6 95% 53.1%', name: '橙色' },
+  yellow:  { color: '42 84% 61%', name: '黄色' },
+  zinc:    { color: '240 5.9% 10%', name: '锌灰' },
+  neutral: { color: '0 0% 9%', name: '中性灰' },
+  slate:   { color: '222.2 47.4% 11.2%', name: '石板灰' },
+  gray:    { color: '220.9 39.3% 11%', name: '灰色' },
+};
+
+function applyCSSVariables() {
+  const root = document.documentElement;
+  const { theme, sidebar, header, tabbar, footer, app } = AppState.preferences;
+  const dark = isDarkMode();
+
+  root.classList.toggle('dark', dark);
+
+  // Update toggle button icon
+  const themeBtn = document.querySelector('#btn-theme-toggle i');
+  if (themeBtn) {
+    themeBtn.className = dark ? 'fa-solid fa-moon' : 'fa-solid fa-sun';
+  }
+
+  root.dataset.theme = theme.builtinType;
+
+  // Theme vars
+  root.style.setProperty('--primary', theme.colorPrimary);
+  root.style.setProperty('--radius', `${theme.radius}rem`);
+  root.style.setProperty('--font-size-base', `${theme.fontSize}px`);
+  root.style.fontSize = `${theme.fontSize}px`;
+  // Fixed font size issue
+
+  // Layout vars
+  root.style.setProperty('--sidebar-width', `${sidebar.width}px`);
+  root.style.setProperty('--sidebar-collapsed-width', `${sidebar.collapseWidth}px`);
+  root.style.setProperty('--header-height', `${header.height}px`);
+  root.style.setProperty('--tabbar-height', `${tabbar.height}px`);
+  root.style.setProperty('--footer-height', `${footer.height}px`);
+
+  // App
+  root.classList.toggle('grayscale-mode', app.colorGrayMode);
+  root.classList.toggle('invert-mode', app.colorWeakMode);
+  root.classList.toggle('compact', app.compact);
+  root.style.setProperty('--popup-z-index', String(app.zIndex));
+
+  if (app.name) document.title = app.name;
+
+  // 每次主题变化统一广播给内层业务页（iframe 未就绪时跳过）
+  broadcastThemeSync();
+}
+
+// '212 100% 45%' → '#0F62FE'（业务页桥接脚本吃 hex）
+function hslTripleToHex(triple) {
+  const m = String(triple || '').trim().match(/^([\d.]+)\s+([\d.]+)%\s+([\d.]+)%$/);
+  if (!m) return '';
+  const h = parseFloat(m[1]) / 360;
+  const s = parseFloat(m[2]) / 100;
+  const l = parseFloat(m[3]) / 100;
+  if (s === 0) {
+    const v = Math.round(l * 255).toString(16).padStart(2, '0');
+    return `#${v}${v}${v}`.toUpperCase();
+  }
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const hue = t => {
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+  };
+  const to255 = v => Math.round(v * 255).toString(16).padStart(2, '0');
+  return `#${to255(hue(h + 1 / 3))}${to255(hue(h))}${to255(hue(h - 1 / 3))}`.toUpperCase();
+}
+
+function broadcastThemeSync() {
+  const frame = document.getElementById('admin-page-frame');
+  if (!frame || !frame.contentWindow) return;
+  try {
+    frame.contentWindow.postMessage({
+      source: 'proto-shell',
+      type: 'theme-sync',
+      dark: isDarkMode(),
+      primaryHex: hslTripleToHex(AppState.preferences.theme.colorPrimary),
+    }, '*');
+  } catch (e) { /* 沙箱限制下静默跳过 */ }
+}
+
+// ── Layout SVG Icons (official VbenAdmin layout previews) ──────
+
+const LAYOUT_ICONS = {
+  'sidebar-nav': `<svg fill="none" height="66" width="104" xmlns="http://www.w3.org/2000/svg">
+    <g><rect fill="currentColor" fill-opacity="0.02" height="66" rx="4" stroke="null" width="104"/>
+      <path d="m-3.37838,3.61916a4.4919,4.02457 0 0 1 4.4919,-4.02457l26.35848,0l0,66.40541l-26.35848,0a4.4919,4.02457 0 0 1 -4.4919,-4.02457l0,-58.35627z" fill="hsl(var(--primary))" stroke="null"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" width="17.66" x="4.906" y="23.884"/>
+      <rect fill="#ffffff" height="9.706" rx="2" width="9.811" x="8.83" y="5.881"/>
+      <path d="m4.906,35.833c0,-0.75801 0.63699,-1.395 1.395,-1.395l14.87,0c0.75801,0 1.395,0.63699 1.395,1.395l0,-0.001c0,0.75801 -0.63699,1.395 -1.395,1.395l-14.87,0c-0.75801,0 -1.395,-0.63699 -1.395,-1.395l0,0.001z" fill="#ffffff"/>
+      <rect fill="#ffffff" height="2.789" rx="1.395" width="17.66" x="4.906" y="44.992"/>
+      <rect fill="#ffffff" height="2.789" rx="1.395" width="17.66" x="4.906" y="55.546"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="9.07027" rx="2" stroke="null" width="73.53879" x="28.97986" y="1.42876"/>
+      <rect fill="#b2b2b2" height="4.4" rx="1" stroke="null" width="3.925" x="32.039" y="3.89903"/>
+      <rect fill="#b2b2b2" height="4.4" rx="1" stroke="null" width="3.925" x="80.75054" y="3.62876"/>
+      <rect fill="#b2b2b2" height="4.4" rx="1" stroke="null" width="3.925" x="87.58249" y="3.49362"/>
+      <rect fill="#b2b2b2" height="4.4" rx="1" stroke="null" width="3.925" x="94.6847" y="3.62876"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="21.51892" rx="2" stroke="null" width="45.63141" x="56.05157" y="14.613"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="20.97838" rx="2" stroke="null" width="22.82978" x="29.38527" y="14.613"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="21.65405" rx="2" stroke="null" width="72.45771" x="28.97986" y="39.48203"/>
+    </g>
+  </svg>`,
+
+  'sidebar-mixed-nav': `<svg fill="none" height="66" width="104" xmlns="http://www.w3.org/2000/svg">
+    <g><rect fill="currentColor" fill-opacity="0.02" height="66" rx="4" stroke="null" width="104" x="0.13514" y="0.13514"/>
+      <path d="m-3.37838,3.7543a1.93401,4.02457 0 0 1 1.93401,-4.02457l11.3488,0l0,66.40541l-11.3488,0a1.93401,4.02457 0 0 1 -1.93401,-4.02457l0,-58.35627z" fill="hsl(var(--primary))" stroke="null"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="5.47439" x="1.64059" y="15.46086"/>
+      <rect fill="#ffffff" height="7.67897" rx="2" stroke="null" width="8.18938" x="0.58676" y="1.42154"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="9.07027" rx="2" stroke="null" width="75.91967" x="25.38277" y="1.42876"/>
+      <rect fill="#b2b2b2" height="4.4" rx="1" stroke="null" width="3.925" x="27.91529" y="3.69284"/>
+      <rect fill="#b2b2b2" height="4.4" rx="1" stroke="null" width="3.925" x="80.75054" y="3.62876"/>
+      <rect fill="#b2b2b2" height="4.4" rx="1" stroke="null" width="3.925" x="87.78868" y="3.69981"/>
+      <rect fill="#b2b2b2" height="4.4" rx="1" stroke="null" width="3.925" x="94.6847" y="3.62876"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="21.51892" rx="2" stroke="null" width="42.9287" x="58.75427" y="14.613"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="20.97838" rx="2" stroke="null" width="28.36894" x="26.14342" y="14.613"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="21.65405" rx="2" stroke="null" width="75.09493" x="26.34264" y="39.68822"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="5.47439" x="1.79832" y="28.39462"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="5.47439" x="1.64059" y="41.80156"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="5.47439" x="1.64059" y="55.36623"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="65.72065" stroke="null" width="12.49265" x="9.85477" y="-0.02618"/>
+    </g>
+  </svg>`,
+
+  'header-nav': `<svg fill="none" height="66" width="104" xmlns="http://www.w3.org/2000/svg">
+    <g><rect fill="currentColor" fill-opacity="0.02" height="66" rx="4" stroke="null" width="104" x="0.13514" y="0.13514"/>
+      <rect fill="hsl(var(--primary))" height="9.07027" stroke="null" width="104.07934" x="-0.07419" y="-0.05773"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="7.52486" x="15.58168" y="3.20832"/>
+      <path d="m98.19822,2.872c0,-0.54338 0.45662,-1 1,-1l1.925,0c0.54338,0 1,0.45662 1,1l0,2.4c0,0.54338 -0.45662,1 -1,1l-1.925,0c-0.54338,0 -1,-0.45662 -1,-1l0,-2.4z" fill="#ffffff"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="21.51892" rx="2" stroke="null" width="53.60438" x="43.484" y="13.66705"/>
+      <path d="m3.43932,15.53192c0,-1.08676 1.03344,-2 2.26323,-2l30.33036,0c1.22979,0 2.26323,0.91324 2.26323,2l0,17.24865c0,1.08676 -1.03344,2 -2.26323,2l-30.33036,0c-1.22979,0 -2.26323,-0.91324 -2.26323,-2l0,-17.24865z" fill="currentColor" fill-opacity="0.08"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="21.65405" rx="2" stroke="null" width="95.02528" x="3.30419" y="39.34689"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="7.52486" x="28.14924" y="3.07319"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="7.52486" x="41.25735" y="3.20832"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="7.52486" x="54.23033" y="3.07319"/>
+      <rect fill="#ffffff" height="7.13843" rx="2" stroke="null" width="7.78397" x="1.5327" y="0.881"/>
+    </g>
+  </svg>`,
+
+  'header-sidebar-nav': `<svg fill="none" height="66" width="104" xmlns="http://www.w3.org/2000/svg">
+    <g><rect fill="currentColor" fill-opacity="0.02" height="66" rx="4" stroke="null" width="104" x="0.13514" y="0.13514"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="9.07027" stroke="null" width="104.07934" x="-0.07419" y="-0.05773"/>
+      <rect fill="#b2b2b2" height="1.689" rx="1.395" stroke="null" width="6.52486" x="10.08168" y="3.50832"/>
+      <rect fill="#b2b2b2" height="4.4" rx="1" stroke="null" width="3.925" x="80.75054" y="2.89362"/>
+      <rect fill="#b2b2b2" height="4.4" rx="1" stroke="null" width="3.925" x="87.58249" y="2.89362"/>
+      <path d="m98.19822,2.872c0,-0.54338 0.45662,-1 1,-1l1.925,0c0.54338,0 1,0.45662 1,1l0,2.4c0,0.54338 -0.45662,1 -1,1l-1.925,0c-0.54338,0 -1,-0.45662 -1,-1l0,-2.4z" fill="#ffffff"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="21.51892" rx="2" stroke="null" width="44.13071" x="53.37873" y="13.45652"/>
+      <path d="m19.4393,15.74245c0,-1.08676 0.79001,-2 1.73013,-2l23.18605,0c0.94011,0 1.73013,0.91324 1.73013,2l0,17.24865c0,1.08676 -0.79001,2 -1.73013,2l-23.18605,0c-0.94011,0 -1.73013,-0.91324 -1.73013,-2l0,-17.24865z" fill="currentColor" fill-opacity="0.08"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="21.65405" rx="2" stroke="null" width="78.39372" x="19.93575" y="39.34689"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="7.52486" x="28.14924" y="3.07319"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="7.52486" x="41.25735" y="3.20832"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="7.52486" x="54.23033" y="3.07319"/>
+      <rect fill="#ffffff" height="5.13843" rx="2" stroke="null" width="5.78397" x="1.5327" y="1.081"/>
+      <rect fill="hsl(var(--primary))" height="56.81191" stroke="null" width="15.44642" x="-0.06423" y="9.03113"/>
+      <path d="m2.38669,15.38074c0,-0.20384 0.27195,-0.37513 0.59557,-0.37513l7.98149,0c0.32362,0 0.59557,0.17129 0.59557,0.37513l0,3.23525c0,0.20384 -0.27195,0.37513 -0.59557,0.37513l-7.98149,0c-0.32362,0 -0.59557,-0.17129 -0.59557,-0.37513l0,-3.23525z" fill="#fff"/>
+      <path d="m2.38669,28.43336c0,-0.20384 0.27195,-0.37513 0.59557,-0.37513l7.98149,0c0.32362,0 0.59557,0.17129 0.59557,0.37513l0,3.23525c0,0.20384 -0.27195,0.37513 -0.59557,0.37513l-7.98149,0c-0.32362,0 -0.59557,-0.17129 -0.59557,-0.37513l0,-3.23525z" fill="#fff"/>
+      <path d="m2.17616,41.27545c0,-0.20384 0.27195,-0.37513 0.59557,-0.37513l7.98149,0c0.32362,0 0.59557,0.17129 0.59557,0.37513l0,3.23525c0,0.20384 -0.27195,0.37513 -0.59557,0.37513l-7.98149,0c-0.32362,0 -0.59557,-0.17129 -0.59557,-0.37513l0,-3.23525z" fill="#fff"/>
+      <path d="m2.17616,54.32806c0,-0.20384 0.27195,-0.37513 0.59557,-0.37513l7.98149,0c0.32362,0 0.59557,0.17129 0.59557,0.37513l0,3.23525c0,0.20384 -0.27195,0.37513 -0.59557,0.37513l-7.98149,0c-0.32362,0 -0.59557,-0.17129 -0.59557,-0.37513l0,-3.23525z" fill="#fff"/>
+    </g>
+  </svg>`,
+
+  'mixed-nav': `<svg fill="none" height="66" width="104" xmlns="http://www.w3.org/2000/svg">
+    <g><rect fill="currentColor" fill-opacity="0.02" height="66" rx="4" stroke="null" width="104" x="0.13514" y="0.13514"/>
+      <rect fill="hsl(var(--primary))" height="9.07027" stroke="null" width="104.07934" x="-0.07419" y="-0.05773"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="7.52486" x="15.58168" y="3.20832"/>
+      <path d="m98.19822,2.872c0,-0.54338 0.45662,-1 1,-1l1.925,0c0.54338,0 1,0.45662 1,1l0,2.4c0,0.54338 -0.45662,1 -1,1l-1.925,0c-0.54338,0 -1,-0.45662 -1,-1l0,-2.4z" fill="#ffffff"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="21.51892" rx="2" stroke="null" width="44.13071" x="53.37873" y="13.45652"/>
+      <path d="m19.4393,15.74245c0,-1.08676 0.79001,-2 1.73013,-2l23.18605,0c0.94011,0 1.73013,0.91324 1.73013,2l0,17.24865c0,1.08676 -0.79001,2 -1.73013,2l-23.18605,0c-0.94011,0 -1.73013,-0.91324 -1.73013,-2l0,-17.24865z" fill="currentColor" fill-opacity="0.08"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="21.65405" rx="2" stroke="null" width="78.39372" x="19.93575" y="39.34689"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="7.52486" x="28.14924" y="3.07319"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="7.52486" x="41.25735" y="3.20832"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="7.52486" x="54.23033" y="3.07319"/>
+      <rect fill="#ffffff" height="7.13843" rx="2" stroke="null" width="7.78397" x="1.5327" y="0.881"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="56.81191" stroke="null" width="15.44642" x="-0.06423" y="9.03113"/>
+      <path d="m2.38669,15.38074c0,-0.20384 0.27195,-0.37513 0.59557,-0.37513l7.98149,0c0.32362,0 0.59557,0.17129 0.59557,0.37513l0,3.23525c0,0.20384 -0.27195,0.37513 -0.59557,0.37513l-7.98149,0c-0.32362,0 -0.59557,-0.17129 -0.59557,-0.37513l0,-3.23525z" fill="currentColor" fill-opacity="0.08"/>
+      <path d="m2.38669,28.43336c0,-0.20384 0.27195,-0.37513 0.59557,-0.37513l7.98149,0c0.32362,0 0.59557,0.17129 0.59557,0.37513l0,3.23525c0,0.20384 -0.27195,0.37513 -0.59557,0.37513l-7.98149,0c-0.32362,0 -0.59557,-0.17129 -0.59557,-0.37513l0,-3.23525z" fill="currentColor" fill-opacity="0.08"/>
+      <path d="m2.17616,41.27545c0,-0.20384 0.27195,-0.37513 0.59557,-0.37513l7.98149,0c0.32362,0 0.59557,0.17129 0.59557,0.37513l0,3.23525c0,0.20384 -0.27195,0.37513 -0.59557,0.37513l-7.98149,0c-0.32362,0 -0.59557,-0.17129 -0.59557,-0.37513l0,-3.23525z" fill="currentColor" fill-opacity="0.08"/>
+      <path d="m2.17616,54.32806c0,-0.20384 0.27195,-0.37513 0.59557,-0.37513l7.98149,0c0.32362,0 0.59557,0.17129 0.59557,0.37513l0,3.23525c0,0.20384 -0.27195,0.37513 -0.59557,0.37513l-7.98149,0c-0.32362,0 -0.59557,-0.17129 -0.59557,-0.37513l0,-3.23525z" fill="currentColor" fill-opacity="0.08"/>
+    </g>
+  </svg>`,
+
+  'header-mixed-nav': `<svg fill="none" height="66" width="104" xmlns="http://www.w3.org/2000/svg">
+    <g><rect fill="currentColor" fill-opacity="0.02" height="66" rx="4" stroke="null" width="104" x="0.13514" y="0.13514"/>
+      <path d="m-3.37838,3.7543a1.93401,4.02457 0 0 1 1.93401,-4.02457l11.3488,0l0,66.40541l-11.3488,0a1.93401,4.02457 0 0 1 -1.93401,-4.02457l0,-58.35627z" fill="hsl(var(--primary))" stroke="null"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="5.47439" x="1.64059" y="15.46086"/>
+      <rect fill="#ffffff" height="7.67897" rx="2" stroke="null" width="8.18938" x="0.58676" y="1.42154"/>
+      <rect fill="hsl(var(--primary))" height="9.07027" rx="2" stroke="null" width="75.91967" x="25.38277" y="1.42876"/>
+      <rect fill="#b2b2b2" height="4.4" rx="1" stroke="null" width="3.925" x="27.91529" y="3.69284"/>
+      <rect fill="#b2b2b2" height="4.4" rx="1" stroke="null" width="3.925" x="80.75054" y="3.62876"/>
+      <rect fill="#b2b2b2" height="4.4" rx="1" stroke="null" width="3.925" x="87.78868" y="3.69981"/>
+      <rect fill="#b2b2b2" height="4.4" rx="1" stroke="null" width="3.925" x="94.6847" y="3.62876"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="21.51892" rx="2" stroke="null" width="42.9287" x="58.75427" y="14.613"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="20.97838" rx="2" stroke="null" width="28.36894" x="26.14342" y="14.613"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="21.65405" rx="2" stroke="null" width="75.09493" x="26.34264" y="39.68822"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="5.47439" x="1.79832" y="28.39462"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="5.47439" x="1.64059" y="41.80156"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="5.47439" x="1.64059" y="55.36623"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="65.72065" stroke="null" width="12.49265" x="9.85477" y="-0.02618"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="7.52486" x="35.14924" y="4.07319"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="7.52486" x="47.25735" y="4.20832"/>
+      <rect fill="#e5e5e5" height="2.789" rx="1.395" stroke="null" width="7.52486" x="59.23033" y="4.07319"/>
+    </g>
+  </svg>`,
+
+  'full-content': `<svg fill="none" height="66" width="104" xmlns="http://www.w3.org/2000/svg">
+    <g><path d="m0.13514,4.13514c0,-2.17352 1.82648,-4 4,-4l96,0c2.17352,0 4,1.82648 4,4l0,58c0,2.17352 -1.82648,4 -4,4l-96,0c-2.17352,0 -4,-1.82648 -4,-4l0,-58z" fill="currentColor" fill-opacity="0.02" stroke="null"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="26.57155" rx="2" stroke="null" width="53.18333" x="45.79979" y="3.77232"/>
+      <path d="m4.28142,5.96169c0,-1.37748 1.06465,-2.53502 2.33158,-2.53502l31.2463,0c1.26693,0 2.33158,1.15754 2.33158,2.53502l0,21.86282c0,1.37748 -1.06465,2.53502 -2.33158,2.53502l-31.2463,0c-1.26693,0 -2.33158,-1.15754 -2.33158,-2.53502l0,-21.86282z" fill="currentColor" fill-opacity="0.08"/>
+      <rect fill="currentColor" fill-opacity="0.08" height="25.02247" rx="2" stroke="null" width="94.39371" x="4.56735" y="34.92584"/>
+    </g>
+  </svg>`,
+};
+
+const LAYOUT_PRESETS = [
+  { type: 'sidebar-nav', name: '左侧菜单' },
+  { type: 'sidebar-mixed-nav', name: '双列布局' },
+  { type: 'header-nav', name: '顶部菜单' },
+  { type: 'header-sidebar-nav', name: '顶部侧边' },
+  { type: 'mixed-nav', name: '混合菜单' },
+  { type: 'header-mixed-nav', name: '顶部双列' },
+  { type: 'full-content', name: '全屏内容' },
+];
+
+// ── Render Functions ────────────────────────────────────────────
+
+function buildSidebarContent(isMixed = false, isDual = false) {
+  const { sidebar } = AppState.preferences;
+  const collapsed = AppState.sidebarCollapsed;
+  const width = collapsed ? sidebar.collapseWidth : sidebar.width;
+  
+  if (isDual) {
+    // sidebar-mixed-nav (dual)
+    return `
+      <div class="flex h-full">
+        <div class="w-[80px] shrink-0 border-r border-border flex flex-col items-center py-4 gap-2 bg-sidebar h-full text-center">
+            <div class="w-8 h-8 rounded-[6px] bg-primary flex items-center justify-center shrink-0 mb-4 text-primary-foreground font-bold text-xs">${(AppState.preferences.app.name || '项').charAt(0)}</div>
+            ${navGroups.map(g => `<button class="flex flex-col items-center justify-center w-14 h-14 rounded-lg hover:bg-muted/50 text-[11px] text-muted-foreground gap-1"><i class="${g.items[0]?.icon || ''} text-[18px]"></i>${g.title}</button>`).join('')}
+        </div>
+        <div class="flex-1 flex flex-col h-full bg-background" style="width: ${width}px;">
+           <div class="h-[50px] flex items-center px-4 font-bold tracking-wide border-b border-border">${AppState.preferences.app.name}</div>
+           <nav class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-2">${renderNavGroups(false)}</nav>
+        </div>
+      </div>
+    `;
+  }
+  
+  return `
+    <div class="flex flex-col h-full w-full bg-sidebar">
+      ${isMixed ? '' : renderSidebarLogo(collapsed)}
+      <nav class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-2" id="sidebar-nav">${renderNavGroups(collapsed)}</nav>
+      ${sidebar.collapsedButton ? renderSidebarFooter(collapsed) : ''}
+    </div>
+  `;
+}
+
+function buildHeaderContent(mode) {
+  const { header, breadcrumb, app } = AppState.preferences;
+  const showMenuInHeader = mode === 'header-nav' || mode === 'mixed-nav';
+  const showBrandInHeader = mode === 'header-nav' || mode === 'mixed-nav';
+  
+  return `
+    <header class="shrink-0 flex items-center bg-card border-b border-border px-4 transition-all" style="height: ${header.height}px; width: 100%;">
+      ${showBrandInHeader ? `
+        <div class="shrink-0 flex items-center gap-3 mr-6">
+          ${AppState.preferences.logo.enable ? `
+          <div class="w-7 h-7 rounded-[6px] bg-primary flex items-center justify-center shrink-0 overflow-hidden">
+            <img src="${AppState.preferences.logo.source}" class="w-full h-full object-contain p-0.5" alt="项目标识" onerror="this.style.display='none'">
+          </div>
+          ` : ''}
+          <span class="font-bold text-sm tracking-wide">${app.name}</span>
+        </div>
+      ` : ''}
+      
+      ${showMenuInHeader ? `
+        <nav class="flex-1 flex items-center gap-2 overflow-x-auto custom-scrollbar h-full pl-4">
+           ${navGroups.map(g => `<button class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-[13px] hover:bg-muted transition-colors"><i class="${g.items[0]?.icon || ''}"></i> ${g.title}</button>`).join('')}
+        </nav>
+      ` : `
+        ${breadcrumb.enable ? `
+          <nav class="flex items-center gap-1.5 shrink-0 text-muted-foreground mr-4" aria-label="面包屑">
+            ${breadcrumb.showHome ? `<div class="hover:bg-muted p-1 rounded cursor-pointer transition-colors"><i class="fa-solid fa-house text-xs"></i></div><span class="text-[10px]"><i class="fa-solid fa-chevron-right"></i></span>` : ''}
+             ${getBreadcrumbTrail().map((part, idx, arr) => idx === arr.length - 1
+                ? `<span class="text-xs font-medium text-foreground" data-breadcrumb-current>${part}</span>`
+                : `<span class="text-xs text-muted-foreground" data-breadcrumb-parent>${part}</span><span class="text-[10px]"><i class="fa-solid fa-chevron-right"></i></span>`
+              ).join('')}
+          </nav>
+        ` : '<div></div>'}
+      `}
+      
+      <div class="flex items-center gap-1 ml-auto">
+        <div class="flex items-center gap-1 ml-1 text-[14px]">
+           <button class="w-8 h-8 rounded-full flex justify-center items-center text-muted-foreground hover:bg-muted" id="btn-theme-toggle" title="切换暗黑模式"><i class="fa-solid fa-sun"></i></button>
+           <button class="w-8 h-8 rounded-full flex justify-center items-center text-muted-foreground hover:bg-muted" id="btn-fullscreen" title="全屏"><i class="fa-solid fa-expand"></i></button>
+        </div>
+        <button class="w-8 h-8 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted ml-2" id="btn-preferences"><i class="fa-solid fa-gear"></i></button>
+        <div class="ml-2 flex flex-col justify-center rounded-full w-8 h-8 bg-primary text-primary-foreground items-center font-bold text-xs">${(AppState.preferences.app.name || '项').charAt(0)}</div>
+      </div>
+    </header>
+  `;
+}
+
+function buildTabbarContent() {
+  const { tabbar } = AppState.preferences;
+  if (!tabbar.enable) return '';
+  
+  let tabClass = '';
+  switch(tabbar.styleType) {
+     case 'chrome': tabClass = 'border-b-[3px] rounded-t-sm'; break;
+     case 'card': tabClass = 'border rounded-md mx-1 !h-[30px] my-auto bg-background'; break;
+     case 'plain': tabClass = 'border-r border-border hover:bg-muted/50'; break;
+     case 'brisk': tabClass = 'border-b-2 rounded-none'; break;
+     default: tabClass = 'border-b-[3px]'; break;
+  }
+  
+  return `
+    <div class="app-tabbar shrink-0 flex items-center bg-card border-b border-border shadow-sm px-2 pt-1.5" style="height: ${tabbar.height}px;">
+      <div class="flex-1 flex items-center gap-1 h-full overflow-hidden shrink-0">
+        ${AppState.tabs.map(tab => `
+          <div class="app-tabbar-tab group flex items-center gap-1.5 h-full px-3 text-xs transition-all cursor-pointer ${tabClass}
+                      ${AppState.activePageId === tab.id ? 'text-primary border-primary bg-primary/5 font-medium' : 'text-muted-foreground border-transparent'}"
+               data-tab-id="${tab.id}">
+            ${tabbar.showIcon && tab.icon ? `<i class="${tab.icon} opacity-60"></i>` : ''}
+            <span>${tab.title}</span>
+            ${tab.closable !== false ? `<span class="w-4 h-4 flex items-center justify-center rounded-[3px] opacity-0 group-hover:opacity-100 hover:bg-muted hover:text-destructive transition-all" data-close="${tab.id}"><i class="fa-solid fa-xmark text-[10px]"></i></span>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderLayout() {
+  const app = document.getElementById('app');
+  if (!app) return;
+
+  const { sidebar, header, footer, app: appPrefs, theme } = AppState.preferences;
+  const collapsed = AppState.sidebarCollapsed;
+  const layout = appPrefs.layout;
+  const sidebarWidth = collapsed ? sidebar.collapseWidth : sidebar.width;
+  const dualWidth = 80 + sidebarWidth; // rough approx for dual column
+  
+  const contentHTML = `
+    <main class="flex flex-1 min-h-0 flex-col overflow-hidden bg-[hsl(var(--background-deep))]" id="app-content">
+      <div class="h-full min-h-0 w-full ${appPrefs.contentCompact === 'compact' ? 'max-w-[1200px] mx-auto' : ''}" style="animation: contentIn 0.3s ease;">
+        ${renderPageContent(AppState.activePageId)}
+      </div>
+    </main>
+    ${footer.enable ? `<footer class="shrink-0 flex justify-center items-center text-[10px] text-muted-foreground bg-card border-t border-border" style="height: ${footer.height}px;">© ${AppState.preferences.copyright.date} ${AppState.preferences.copyright.companyName}</footer>` : ''}
+  `;
+
+  let finalHTML = '';
+
+  // Apply dark sidebar overrides physically to the sidebar wrapper if semiDark is active
+  const sidebarClass = theme.semiDarkSidebar && !window.isDarkMode() ? 'dark bg-zinc-950 border-zinc-900 border-r text-zinc-300' : 'bg-sidebar border-r border-border';
+  const headerClass = theme.semiDarkHeader && !window.isDarkMode() ? 'dark bg-zinc-950 text-zinc-200 border-b-zinc-800' : '';
+
+  switch (layout) {
+    case 'sidebar-nav':
+    case 'sidebar-mixed-nav':
+      // Sidebar full left, Top header right.
+      finalHTML = `
+        <div class="flex h-screen min-h-0 w-full overflow-hidden text-foreground text-[14px]">
+          ${sidebar.enable && !sidebar.hidden ? `
+            <aside class="shrink-0 h-full transition-all duration-300 relative group ${sidebarClass}" style="width: ${layout === 'sidebar-mixed-nav' ? dualWidth : sidebarWidth}px;">
+              ${buildSidebarContent(false, layout === 'sidebar-mixed-nav')}
+            </aside>
+          ` : ''}
+          <div class="flex min-h-0 flex-1 flex-col min-w-0 overflow-hidden">
+            ${header.enable && !header.hidden ? `<div class="${headerClass}">${buildHeaderContent(layout)}</div>` : ''}
+            ${buildTabbarContent()}
+            ${contentHTML}
+          </div>
+        </div>
+      `;
+      break;
+
+    case 'header-nav':
+      finalHTML = `
+        <div class="flex h-screen min-h-0 w-full flex-col overflow-hidden text-foreground text-[14px]">
+          ${header.enable && !header.hidden ? `<div class="${headerClass}">${buildHeaderContent(layout)}</div>` : ''}
+          ${buildTabbarContent()}
+          ${contentHTML}
+        </div>
+      `;
+      break;
+
+    case 'header-sidebar-nav':
+    case 'mixed-nav':
+    case 'header-mixed-nav':
+      // Header full top, Sidebar inside content row left.
+      finalHTML = `
+        <div class="flex h-screen min-h-0 w-full flex-col overflow-hidden text-foreground text-[14px]">
+          ${header.enable && !header.hidden ? `<div class="${headerClass}">${buildHeaderContent(layout)}</div>` : ''}
+          <div class="flex-1 flex min-h-0">
+             ${sidebar.enable && !sidebar.hidden && layout !== 'header-nav' ? `
+               <aside class="shrink-0 h-full transition-all duration-300 relative group ${sidebarClass}" style="width: ${sidebarWidth}px;">
+                 ${buildSidebarContent(layout === 'mixed-nav', false)}
+               </aside>
+             ` : ''}
+             <div class="flex min-h-0 flex-1 flex-col min-w-0 overflow-hidden">
+               ${buildTabbarContent()}
+               ${contentHTML}
+             </div>
+          </div>
+        </div>
+      `;
+      break;
+
+    case 'full-content':
+      finalHTML = `
+        <div class="flex h-screen min-h-0 w-full overflow-hidden text-foreground text-[14px]">
+          <div class="flex min-h-0 flex-1 flex-col min-w-0 overflow-hidden">
+             ${contentHTML}
+          </div>
+        </div>
+      `;
+      break;
+  }
+
+  // 整壳重建前摘下正在显示的业务页 iframe，避免折叠侧栏/换布局销毁页面状态；
+  // 同一 iframe 节点移动到新骨架不触发重新加载。
+  const previousFrame = app.querySelector('#admin-page-frame');
+
+  app.innerHTML = finalHTML;
+  if (previousFrame) {
+    const placeholder = app.querySelector('#admin-page-frame');
+    if (placeholder) {
+      placeholder.replaceWith(previousFrame);
+    } else {
+      app.querySelector('#app-content > div')?.appendChild(previousFrame);
+    }
+  }
+  attachLayoutEvents();
+  revealActiveNavItem();
+}
+
+let adminSwapSeq = 0;
+
+function resolveAdminIframeUrl(pageId, cacheBust = false) {
+  const allItems = navGroups.flatMap(g => g.items);
+  const page = allItems.find(i => i.id === pageId);
+  if (!page) return '';
+  const targetUrl = page.url || (page.file && window.__ADMIN_SHELL_CFG__?.filesBase
+    ? `${window.__ADMIN_SHELL_CFG__.filesBase}pages/${page.file}`
+    : page.file ? `pages/${page.file}` : '');
+  if (!targetUrl) return '';
+  const urlSearch = new URLSearchParams(window.location.search);
+  const runId = String(window.__ADMIN_SHELL_CFG__?.runId || urlSearch.get('run_id') || '');
+  const wantAnnotate = Boolean(window.__ADMIN_SHELL_CFG__?.annotate) || /[?&]annotate=1\b/.test(window.location.search);
+  let iframeUrl = targetUrl;
+  if (runId && !/[?&]run_id=/.test(iframeUrl)) {
+    iframeUrl += `${iframeUrl.includes('?') ? '&' : '?'}run_id=${encodeURIComponent(runId)}`;
+  }
+  if (wantAnnotate && !/[?&]annotate=1\b/.test(iframeUrl)) {
+    iframeUrl += `${iframeUrl.includes('?') ? '&' : '?'}annotate=1`;
+  }
+  if (cacheBust) {
+    iframeUrl = iframeUrl
+      .replace(/([?&])_t=\d+(&?)/, (_, sep, tail) => (tail ? sep : ''))
+      .replace(/[?&]$/, '');
+    iframeUrl += `${iframeUrl.includes('?') ? '&' : '?'}_t=${Date.now()}`;
+  }
+  return iframeUrl;
+}
+
+function swapAdminFrame(pageId, { cacheBust = false } = {}) {
+  const host = document.getElementById('admin-frame-host');
+  const nextUrl = resolveAdminIframeUrl(pageId, cacheBust);
+  if (!host || !nextUrl) return false;
+  const oldFrame = document.getElementById('admin-page-frame');
+  if (!oldFrame) return false;
+
+  host.querySelectorAll('iframe[data-admin-buffer="1"]').forEach(el => el.remove());
+  const seq = ++adminSwapSeq;
+  const nextFrame = document.createElement('iframe');
+  nextFrame.setAttribute('data-admin-buffer', '1');
+  nextFrame.setAttribute('data-page-id', pageId);
+  nextFrame.setAttribute('sandbox', 'allow-scripts allow-forms');
+  nextFrame.setAttribute('loading', 'eager');
+  nextFrame.setAttribute('referrerpolicy', 'no-referrer');
+  nextFrame.className = 'block h-full w-full border-0 bg-[hsl(var(--background))]';
+  nextFrame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity 140ms ease;z-index:2;';
+
+  let promoted = false;
+  const promote = () => {
+    if (promoted) return;
+    promoted = true;
+    if (seq !== adminSwapSeq) {
+      nextFrame.remove();
+      return;
+    }
+    nextFrame.removeAttribute('data-admin-buffer');
+    nextFrame.id = 'admin-page-frame';
+    nextFrame.style.opacity = '1';
+    nextFrame.style.pointerEvents = 'auto';
+    nextFrame.style.zIndex = '1';
+    broadcastThemeSync();
+    nextFrame.contentWindow?.postMessage(
+      { source: 'proto-annotate-host', type: window.__ADMIN_SHELL_CFG__?.annotate ? 'enable' : 'disable' },
+      '*'
+    );
+    if (oldFrame && oldFrame !== nextFrame) {
+      oldFrame.removeAttribute('id');
+      window.setTimeout(() => oldFrame.remove(), 160);
+    }
+  };
+  nextFrame.addEventListener('load', promote, { once: true });
+  window.setTimeout(promote, 1500);
+  host.appendChild(nextFrame);
+  nextFrame.src = nextUrl;
+  return true;
+}
+
+// 切页/关页签只更新内容区与页签/侧栏高亮；已有壳体时走双缓冲 iframe 无闪烁切页。
+function refreshChromeAndContent() {
+  const app = document.getElementById('app');
+  if (!app) return;
+  const previousFrame = app.querySelector('#admin-page-frame');
+  const contentHost = app.querySelector('#app-content');
+  if (!contentHost) {
+    renderLayout();
+    return;
+  }
+  const tabbarHost = document.querySelector('.app-tabbar');
+  const tabbarHTML = buildTabbarContent();
+  if (tabbarHost && tabbarHTML) {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = tabbarHTML;
+    tabbarHost.replaceWith(wrap.firstElementChild);
+  }
+  const samePage = Boolean(previousFrame && AppState.activePageId === previousFrame.dataset.pageId);
+  if (!samePage) {
+    const swapped = swapAdminFrame(AppState.activePageId, { cacheBust: false });
+    if (!swapped) {
+      const inner = contentHost.querySelector(':scope > div');
+      if (inner) inner.innerHTML = renderPageContent(AppState.activePageId);
+    }
+  }
+  updateSidebarActiveState();
+  attachLayoutEvents();
+  revealActiveNavItem();
+}
+
+// 仅更新侧栏/头栏导航高亮与面包屑，不动业务页 iframe。
+function updateSidebarActiveState() {
+  document.querySelectorAll('[data-nav-id]').forEach(btn => {
+    const active = btn.getAttribute('data-nav-id') === AppState.activePageId;
+    btn.classList.toggle('bg-primary/10', active);
+    btn.classList.toggle('text-primary', active);
+    btn.classList.toggle('font-semibold', active);
+    btn.classList.toggle('text-muted-foreground', !active && btn.closest('[data-nav-group]') !== null);
+    btn.classList.toggle('text-foreground', !active && btn.closest('[data-nav-group]') === null);
+  });
+  const breadcrumb = document.querySelector('nav[aria-label="面包屑"]');
+  if (breadcrumb) {
+    const trail = getBreadcrumbTrail();
+    breadcrumb.querySelectorAll('[data-breadcrumb-current]').forEach(el => { el.textContent = trail[trail.length - 1] || ''; });
+    breadcrumb.querySelectorAll('[data-breadcrumb-parent]').forEach(el => { el.textContent = trail.length > 1 ? trail[0] : ''; });
+  }
+}
+
+function revealActiveNavItem() {
+  const nav = document.getElementById('sidebar-nav');
+  const active = nav?.querySelector('[data-nav-id].bg-primary\\/10') ||
+                 nav?.querySelector('[data-nav-id][class*="bg-primary/10"]');
+  if (!nav || !active) return;
+  const navRect = nav.getBoundingClientRect();
+  const itemRect = active.getBoundingClientRect();
+  if (itemRect.top < navRect.top || itemRect.bottom > navRect.bottom) {
+    nav.scrollTop += itemRect.top - navRect.top - navRect.height / 3;
+  }
+}
+
+function renderSidebarLogo(collapsed) {
+  const { app, logo } = AppState.preferences;
+  return `
+    <div class="shrink-0 flex items-center h-[var(--header-height,50px)] px-4 border-b border-border gap-3 text-foreground overflow-hidden">
+      ${logo.enable ? `
+      <div class="w-7 h-7 rounded-[6px] bg-primary flex flex-col items-center justify-center shrink-0 overflow-hidden">
+        <img src="${logo.source}" alt="项目标识" class="w-full h-full object-contain p-0.5" onerror="this.style.display='none'">
+      </div>
+      ` : ''}
+      <span class="font-bold text-sm whitespace-nowrap transition-all duration-300 tracking-wide ${collapsed ? 'opacity-0 w-0' : 'opacity-100'}" style="width:${collapsed?0:'auto'}">
+        ${app.name}
+      </span>
+    </div>
+  `;
+}
+
+function isGroupActive(group) {
+  return (group.items || []).some(item => item.id === AppState.activePageId);
+}
+
+function renderNavGroups(collapsed) {
+  return navGroups.map(group => {
+    const items = group.items || [];
+    // 单页分组：一级菜单本身就是页面入口
+    if (items.length === 1) {
+      const item = items[0];
+      const active = AppState.activePageId === item.id;
+      return `
+        <button class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg mb-1 text-[13px] transition-colors border outline-none ${active ? 'bg-primary/10 text-primary border-transparent font-semibold shadow-sm' : 'bg-transparent text-foreground hover:bg-muted/50 border-transparent'}"
+                data-nav-id="${item.id}" title="${item.title}">
+          <i class="${item.icon || group.icon} w-4 text-center ${active ? 'text-primary' : 'text-muted-foreground'}"></i>
+          <span class="${collapsed ? 'opacity-0 w-0' : 'opacity-100'} flex-1 text-left whitespace-nowrap transition-opacity duration-200 overflow-hidden font-medium">${item.title}</span>
+        </button>`;
+    }
+
+    const expanded = AppState.expandedGroups[group.id] !== false || isGroupActive(group);
+    const groupActive = isGroupActive(group);
+    return `
+      <div class="mb-1">
+        <button class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] transition-colors border border-transparent outline-none ${groupActive ? 'text-primary font-semibold' : 'text-foreground hover:bg-muted/50'}"
+                data-nav-group="${group.id}" title="${group.title}">
+          <i class="${group.icon || 'fa-solid fa-folder'} w-4 text-center ${groupActive ? 'text-primary' : 'text-muted-foreground'}"></i>
+          <span class="${collapsed ? 'opacity-0 w-0' : 'opacity-100'} flex-1 text-left whitespace-nowrap transition-opacity duration-200 overflow-hidden font-medium">${group.title}</span>
+          ${!collapsed ? `<i class="fa-solid fa-chevron-${expanded ? 'down' : 'right'} text-[10px] text-muted-foreground/60 transition-transform"></i>` : ''}
+        </button>
+        ${!collapsed && expanded ? `
+          <div class="mt-0.5 ml-4 pl-3 border-l border-border/60">
+            ${items.map(item => {
+              const active = AppState.activePageId === item.id;
+              return `
+              <button class="w-full flex items-center gap-2 px-2.5 py-2 rounded-md mb-0.5 text-[12.5px] transition-colors border outline-none ${active ? 'bg-primary/10 text-primary border-transparent font-semibold' : 'bg-transparent text-muted-foreground hover:bg-muted/50 border-transparent'}"
+                      data-nav-id="${item.id}" title="${item.title}">
+                <span class="flex-1 text-left whitespace-nowrap overflow-hidden text-ellipsis">${item.title}</span>
+              </button>`;
+            }).join('')}
+          </div>
+        ` : ''}
+      </div>`;
+  }).join('');
+}
+
+function renderSidebarFooter(collapsed) {
+  return `
+    <div class="shrink-0 border-t border-border flex items-center justify-center p-2 transition-all">
+      <button class="w-8 h-8 rounded flex items-center justify-center text-muted-foreground bg-muted hover:bg-muted-foreground/10 hover:text-foreground transition-colors" id="sidebar-collapse-btn" title="${collapsed ? '展开侧栏' : '折叠侧栏'}">
+        <i class="fa-solid ${collapsed ? 'fa-indent' : 'fa-outdent'} text-xs"></i>
+      </button>
+    </div>
+  `;
+}
+
+function getActivePage() {
+  const router = window.AppRouter || [];
+  for (const group of router) {
+    const item = (group.items || []).find(i => i.id === AppState.activePageId);
+    if (item) return { group, item };
+  }
+  return null;
+}
+
+function getActivePageTitle() {
+  const found = getActivePage();
+  return found ? found.item.title : '数据概览';
+}
+
+function getBreadcrumbTrail() {
+  const found = getActivePage();
+  if (!found) return ['数据概览'];
+  const items = found.group.items || [];
+  // 单页分组不重复显示两级
+  if (items.length === 1 || found.group.title === found.item.title) {
+    return [found.item.title];
+  }
+  return [found.group.title, found.item.title];
+}
+
+function renderDefaultAdminShell(pageId) {
+  const pageTitle = getActivePageTitle();
+  return `
+    <div class="h-full min-h-0 w-full bg-[hsl(var(--background-deep))]">
+      <div class="flex h-full min-h-0 flex-col items-center justify-center gap-3 p-8 text-center">
+        <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <i class="fa-solid fa-table-columns text-xl"></i>
+        </div>
+        <h1 class="text-[20px] font-semibold text-foreground">${pageTitle}</h1>
+        <p class="max-w-md text-sm leading-6 text-muted-foreground">
+          该项目还没有生成管理后台页面。回到工作台的「原型生成」发起生成后，这里将展示真实的后台页面。
+        </p>
+        <div class="text-xs text-muted-foreground/70">当前展示的是后台壳布局预览，可在右上角「偏好设置」里切换布局与主题。</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderPageContent(pageId) {
+  const allItems = (window.AppRouter || []).flatMap(g => g.items);
+  const page = allItems.find(i => i.id === pageId);
+  if (!page) {
+    return `<div class="flex h-full w-full items-center justify-center text-muted-foreground">页面不存在</div>`;
+  }
+
+  const hasRealAdminPages = !!window.__ADMIN_SHELL_CFG__?.navGroups?.length;
+  if (!hasRealAdminPages) {
+    return renderDefaultAdminShell(pageId);
+  }
+
+  const targetUrl = page.url || (page.file && window.__ADMIN_SHELL_CFG__?.filesBase
+    ? `${window.__ADMIN_SHELL_CFG__.filesBase}pages/${page.file}`
+    : page.file ? `pages/${page.file}` : '');
+  if (!targetUrl) {
+    return `
+      <div class="flex h-full w-full items-center justify-center">
+        <div>
+          <h1 style="font-size: 1.25rem; font-weight: 600;">${getActivePageTitle()}</h1>
+          <p style="color: hsl(var(--muted-foreground)); margin-top: 0.5rem;">没有配置组件地址 — ${pageId}</p>
+        </div>
+      </div>
+    `;
+  }
+
+  const footer = AppState.preferences.footer;
+  const urlSearch = new URLSearchParams(window.location.search);
+  const runId = String(window.__ADMIN_SHELL_CFG__?.runId || urlSearch.get('run_id') || '');
+  const wantAnnotate = Boolean(window.__ADMIN_SHELL_CFG__?.annotate) || /[?&]annotate=1\b/.test(window.location.search);
+  let iframeUrl = targetUrl;
+  if (runId && !/[?&]run_id=/.test(iframeUrl)) {
+    iframeUrl += `${iframeUrl.includes('?') ? '&' : '?'}run_id=${encodeURIComponent(runId)}`;
+  }
+  if (wantAnnotate && !/[?&]annotate=1\b/.test(iframeUrl)) {
+    iframeUrl += `${iframeUrl.includes('?') ? '&' : '?'}annotate=1`;
+  }
+
+  return `
+    <div id="admin-frame-host" class="relative flex h-full min-h-0 w-full overflow-hidden bg-[hsl(var(--background))]" style="min-height: calc(100vh - var(--header-height, 50px) - var(--tabbar-height, 38px)${footer.enable ? ` - ${footer.height}px` : ''});">
+      <iframe
+        id="admin-page-frame"
+        src="${iframeUrl}"
+        data-page-id="${pageId}"
+        sandbox="allow-scripts allow-forms"
+        class="block h-full w-full flex-1 border-0 bg-[hsl(var(--background))]"
+        style="position:absolute;inset:0;width:100%;height:100%;z-index:1;"
+        loading="eager"
+        referrerpolicy="no-referrer"
+      ></iframe>
+    </div>
+  `;
+}
+
+// ── Event Handlers ──────────────────────────────────────────────
+
+// 壳内切页只重绘内容区与页签条，侧栏/头栏节点不变；每次都重新 addEventListener 会叠加，
+// 一次点击触发多次（折叠按钮连跳偶数次直接互相抵消）。同一节点只绑一次。
+function bindClickOnce(el, handler) {
+  if (!el || el.dataset.bound) return;
+  el.dataset.bound = '1';
+  el.addEventListener('click', handler);
+}
+
+function attachLayoutEvents() {
+  // 业务页 iframe 每次加载完成后补发一次主题同步与打点状态（切页新建 iframe 也能立刻吃到壳状态）
+  const frame = document.getElementById('admin-page-frame');
+  if (frame && !frame.dataset.themeBound) {
+    frame.dataset.themeBound = '1';
+    frame.addEventListener('load', () => {
+      broadcastThemeSync();
+      frame.contentWindow?.postMessage(
+        { source: 'proto-annotate-host', type: window.__ADMIN_SHELL_CFG__?.annotate ? 'enable' : 'disable' },
+        '*'
+      );
+    });
+  }
+
+  // Nav items
+  document.querySelectorAll('[data-nav-id]').forEach(btn => {
+    bindClickOnce(btn, () => {
+      const id = btn.getAttribute('data-nav-id');
+      navigateTo(id);
+    });
+  });
+
+  // Nav group toggles（只重绘侧栏导航区，不整壳重建）
+  document.querySelectorAll('[data-nav-group]').forEach(btn => {
+    bindClickOnce(btn, () => {
+      const groupId = btn.getAttribute('data-nav-group');
+      const current = AppState.expandedGroups[groupId] !== false;
+      AppState.expandedGroups[groupId] = !current;
+      Storage.save('expandedGroups', AppState.expandedGroups);
+      const nav = document.getElementById('sidebar-nav');
+      if (nav) {
+        nav.innerHTML = renderNavGroups(AppState.sidebarCollapsed);
+        attachLayoutEvents();
+        revealActiveNavItem();
+      } else {
+        renderLayout();
+      }
+    });
+  });
+
+  // Tab clicks
+  document.querySelectorAll('.app-tabbar-tab').forEach(tab => {
+    bindClickOnce(tab, e => {
+      if (e.target.closest('[data-close]')) return;
+      const id = tab.getAttribute('data-tab-id');
+      if (id) navigateTo(id);
+    });
+  });
+
+  // Tab close
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    bindClickOnce(btn, e => {
+      e.stopPropagation();
+      const id = btn.getAttribute('data-close');
+      closeTab(id);
+    });
+  });
+
+  // Sidebar collapse（只改 aside 宽度与侧栏内容，业务页 iframe 不动）
+  bindClickOnce(document.getElementById('sidebar-collapse-btn'), () => {
+    AppState.sidebarCollapsed = !AppState.sidebarCollapsed;
+    AppState.preferences.sidebar.collapsed = AppState.sidebarCollapsed;
+    applyCSSVariables();
+    const aside = document.querySelector('aside');
+    const host = aside?.firstElementChild;
+    if (aside && host) {
+      const { sidebar, app: appPrefs } = AppState.preferences;
+      const sidebarWidth = AppState.sidebarCollapsed ? sidebar.collapseWidth : sidebar.width;
+      const layout = appPrefs.layout;
+      aside.style.width = `${layout === 'sidebar-mixed-nav' ? 80 + sidebarWidth : sidebarWidth}px`;
+      host.innerHTML = buildSidebarContent(layout === 'mixed-nav', layout === 'sidebar-mixed-nav');
+      attachLayoutEvents();
+      revealActiveNavItem();
+    } else {
+      renderLayout();
+    }
+    savePrefs();
+  });
+
+  // Header buttons
+  bindClickOnce(document.getElementById('btn-preferences'), () => {
+    AppState.isDrawerOpen = true;
+    renderPreferencesDrawer();
+  });
+
+  bindClickOnce(document.getElementById('btn-theme-toggle'), () => {
+    const { mode } = AppState.preferences.theme;
+    const next = mode === ThemeMode.DARK ? ThemeMode.LIGHT : ThemeMode.DARK;
+    updatePref('theme', 'mode', next);
+    applyCSSVariables();
+    renderLayout();
+  });
+
+  bindClickOnce(document.getElementById('btn-fullscreen'), () => {
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else {
+      document.documentElement.requestFullscreen();
+    }
+  });
+}
+
+function navigateTo(pageId) {
+  const allItems = navGroups.flatMap(g => g.items);
+  const page = allItems.find(i => i.id === pageId);
+  if (!page) return;
+
+  AppState.activePageId = pageId;
+  if (!AppState.tabs.find(t => t.id === pageId)) {
+    AppState.tabs.push({ id: page.id, title: page.title, icon: page.icon, closable: true });
+  }
+
+  refreshChromeAndContent();
+  savePrefs();
+  window.parent?.postMessage({ source: 'proto-shell', type: 'page-navigate', pageId }, '*');
+}
+
+function closeTab(tabId) {
+  const idx = AppState.tabs.findIndex(t => t.id === tabId);
+  if (idx === -1) return;
+  AppState.tabs.splice(idx, 1);
+  if (AppState.activePageId === tabId) {
+    AppState.activePageId = AppState.tabs[Math.min(idx, AppState.tabs.length - 1)]?.id || '';
+  }
+  refreshChromeAndContent();
+  savePrefs();
+}
+
+// ── Preferences Drawer ─────────────────────────────────────────
+
+
+function renderLayoutContent() {
+  const { app } = AppState.preferences;
+  return `
+    <div class="space-y-6">
+      <div>
+        <div class="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-3">布局切换</div>
+        <div class="grid grid-cols-2 gap-4">
+          ${LAYOUT_PRESETS.map(p => `
+            <div class="flex flex-col items-center gap-2 cursor-pointer group" data-layout="${p.type}">
+              <div class="w-full rounded-lg border-2 overflow-hidden transition-all ${app.layout === p.type ? 'border-primary shadow-md' : 'border-border group-hover:border-primary/40'}" style="aspect-ratio: 1.6/1;">
+                ${LAYOUT_ICONS[p.type] || ''}
+              </div>
+              <span class="text-[11px] font-bold ${app.layout === p.type ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'}">${p.name}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+      <div>
+        <div class="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-3">显示模式</div>
+        ${renderSwitchRow('色弱模式', 'app.colorWeakMode', !!app.colorWeakMode)}
+        ${renderSwitchRow('灰色模式', 'app.colorGrayMode', !!app.colorGrayMode)}
+        ${renderSwitchRow('紧凑模式', 'app.compact', !!app.compact)}
+      </div>
+    </div>
+  `;
+}
+
+function renderSidebarSection() {
+  const { sidebar } = AppState.preferences;
+
+  return `
+    <div class="space-y-4">
+      <div class="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-1">侧边栏行为</div>
+      ${renderSwitchRow('启用侧边栏', 'sidebar.enable', !!sidebar.enable)}
+      ${sidebar.enable ? `
+        ${renderSwitchRow('默认折叠', 'sidebar.collapsed', !!sidebar.collapsed)}
+        ${renderSwitchRow('折叠按钮', 'sidebar.collapsedButton', !!sidebar.collapsedButton)}
+        <div class="flex items-center justify-between py-1 px-1">
+          <span class="text-[13px]">宽度</span>
+          <div class="flex items-center gap-2">
+            <input type="range" class="w-24 h-1 bg-border rounded-lg appearance-none cursor-pointer accent-primary" id="sidebar-width-slider" min="160" max="300" step="8" value="${sidebar.width}">
+            <span class="text-[11px] font-mono text-primary w-8 text-right">${sidebar.width}px</span>
+          </div>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderHeaderSection() {
+  const { header } = AppState.preferences;
+  return `
+    <div class="space-y-4">
+      <div class="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-1">顶栏属性</div>
+      ${renderSwitchRow('启用顶栏', 'header.enable', !!header.enable)}
+      ${header.enable ? `
+        ${renderSwitchRow('隐藏顶栏', 'header.hidden', !!header.hidden)}
+
+        <div class="flex items-center justify-between py-1 px-1">
+          <span class="text-[13px]">高度</span>
+          <div class="flex items-center gap-2">
+            <input type="range" class="w-24 h-1 bg-border rounded-lg appearance-none cursor-pointer accent-primary" id="header-height-slider" min="32" max="80" step="2" value="${header.height}">
+            <span class="text-[11px] font-mono text-primary w-8 text-right">${header.height}px</span>
+          </div>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderTabbarSection() {
+  const { tabbar } = AppState.preferences;
+  return `
+    <div class="space-y-4">
+      <div class="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-1">标签管理</div>
+      ${renderSwitchRow('启用标签页', 'tabbar.enable', !!tabbar.enable)}
+      ${tabbar.enable ? `
+        ${renderSwitchRow('显示图标', 'tabbar.showIcon', !!tabbar.showIcon)}
+
+        <!-- Style Type -->
+        <div class="py-2 px-2 rounded hover:bg-accent">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[13px]">标签样式</span>
+          </div>
+          <select class="w-full h-8 px-2 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary" data-pref="tabbar.styleType">
+            <option value="chrome" ${tabbar.styleType === 'chrome' ? 'selected' : ''}>标准</option>
+            <option value="plain" ${tabbar.styleType === 'plain' ? 'selected' : ''}>极简</option>
+            <option value="card" ${tabbar.styleType === 'card' ? 'selected' : ''}>卡片</option>
+            <option value="brisk" ${tabbar.styleType === 'brisk' ? 'selected' : ''}>利落</option>
+          </select>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderBreadcrumbSection() {
+  const { breadcrumb } = AppState.preferences;
+  return `
+    <div class="space-y-4">
+      ${renderSwitchRow('启用面包屑', 'breadcrumb.enable', !!breadcrumb.enable)}
+      ${breadcrumb.enable ? `
+        ${renderSwitchRow('显示首页链接', 'breadcrumb.showHome', !!breadcrumb.showHome)}
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderCopyrightSection() {
+  const { copyright } = AppState.preferences;
+  return `
+    <div class="space-y-3">
+      ${renderSwitchRow('启用版权信息', 'copyright.enable', !!copyright.enable)}
+
+      ${copyright.enable ? `
+        <!-- Company Name -->
+        <div class="flex items-center justify-between py-2 px-2 rounded hover:bg-accent">
+          <span class="text-[13px]">公司名称</span>
+          <input type="text"
+                 class="h-8 px-2 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary w-[165px]"
+                 id="copyright-company-name"
+                 value="${copyright.companyName || ''}"
+                 placeholder="公司名称">
+        </div>
+
+        <!-- Date -->
+        <div class="flex items-center justify-between py-2 px-2 rounded hover:bg-accent">
+          <span class="text-[13px]">版权日期</span>
+          <input type="text"
+                 class="h-8 px-2 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary w-[165px]"
+                 id="copyright-date"
+                 value="${copyright.date || ''}"
+                 placeholder="如 2026">
+        </div>
+
+        <!-- ICP -->
+        <div class="flex items-center justify-between py-2 px-2 rounded hover:bg-accent">
+          <span class="text-[13px]">备案号</span>
+          <input type="text"
+                 class="h-8 px-2 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary w-[165px]"
+                 id="copyright-icp"
+                 value="${copyright.icp || ''}"
+                 placeholder="京ICP备xxxxxxxx号">
+        </div>
+
+        <!-- Preview -->
+        <div class="mt-3 p-3 bg-muted/50 rounded border border-border text-[11px] text-center text-muted-foreground">
+          <div>&copy; ${copyright.date || ''} ${copyright.companyName || ''}</div>
+          ${copyright.icp ? `<div class="mt-1">${copyright.icp}</div>` : ''}
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderGeneralSection() {
+  const { app } = AppState.preferences;
+  return `
+    <div class="grid grid-cols-1 gap-2">
+      ${renderSwitchRow('水印显示', 'app.watermark', !!app.watermark)}
+      ${app.watermark ? `
+        <div class="flex items-center justify-between py-2 px-2 rounded hover:bg-accent">
+          <span class="text-[13px]">水印内容</span>
+          <input type="text"
+                 class="h-8 px-2 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary w-[165px]"
+                 id="watermark-input"
+                 value="${app.watermarkContent || ''}"
+                 placeholder="请输入水印文字">
+        </div>
+      ` : ''}
+      ${renderSwitchRow('动态标签页标题', 'app.dynamicTitle', !!app.dynamicTitle)}
+    </div>
+  `;
+}
+
+function renderPreferencesDrawer() {
+  const root = document.getElementById('pref-drawer-root');
+  if (!root) return;
+  if (!AppState.isDrawerOpen) {
+    root.innerHTML = '';
+    return;
+  }
+
+  const scrollContainer = root.querySelector('#pref-body');
+  const scrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
+
+  root.innerHTML = `
+    <div class="fixed inset-0 z-[2000] transition-opacity duration-300 ${AppState.isDrawerOpen ? 'bg-black/40 opacity-100' : 'opacity-0 pointer-events-none'}" id="pref-overlay"></div>
+    <div class="fixed top-0 right-0 h-full w-[320px] bg-card text-foreground shadow-2xl z-[2001] transition-transform duration-300 flex flex-col ${AppState.isDrawerOpen ? 'translate-x-0' : 'translate-x-full'}" id="pref-drawer">
+      ${renderPrefHeader()}
+      ${renderPrefTabs()}
+      <div class="flex-1 overflow-y-auto px-4 py-6 custom-scrollbar" id="pref-body">
+        ${renderPrefContent()}
+      </div>
+      ${renderPrefFooter()}
+    </div>
+  `;
+
+  const newScrollContainer = root.querySelector('#pref-body');
+  if (newScrollContainer && scrollTop > 0) newScrollContainer.scrollTop = scrollTop;
+
+  attachDrawerEvents();
+}
+
+function renderPrefHeader() {
+  return `
+    <div class="flex items-center justify-between p-4 border-b border-border shrink-0">
+      <div>
+        <h3 class="text-base font-semibold">偏好设置</h3>
+        <p class="text-xs text-muted-foreground mt-0.5">自定义主题与布局</p>
+      </div>
+      <div class="flex items-center gap-1">
+        <button class="w-7 h-7 rounded hover:bg-muted text-muted-foreground flex items-center justify-center relative" id="pref-reset-btn" title="重置">
+          <i class="fa-solid fa-rotate-right text-xs"></i>
+          ${AppState.hasChanges ? '<span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-primary"></span>' : ''}
+        </button>
+        <button class="w-7 h-7 rounded hover:bg-muted text-muted-foreground flex items-center justify-center" id="pref-close-btn" title="关闭">
+          <i class="fa-solid fa-xmark text-[14px]"></i>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderPrefTabs() {
+        const tabs = [
+    { id: 'appearance', label: '外观' },
+    { id: 'layout', label: '布局' },
+    { id: 'general', label: '通用' },
+  ];
+  return `
+    <div class="flex justify-between items-center px-4 pt-3 shrink-0">
+      <div class="flex bg-muted/50 p-1 rounded-lg w-full">
+        ${tabs.map(tab => `
+          <button class="flex-1 py-1.5 text-[13px] font-medium rounded-md transition-all ${AppState.drawerTab === tab.id ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}" data-ptab="${tab.id}">
+            ${tab.label}
+          </button>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderPrefContent() {
+  switch (AppState.drawerTab) {
+    case 'appearance': return renderAppearanceContent();
+    case 'layout': return renderFullLayoutContent();
+    case 'general': return renderGeneralContent();
+    default: return renderAppearanceContent();
+  }
+}
+
+function renderAppearanceContent() {
+  const { theme, app } = AppState.preferences;
+  const tModes = [
+    { value: ThemeMode.LIGHT, label: '浅色', icon: 'fa-sun' },
+    { value: ThemeMode.DARK, label: '深色', icon: 'fa-moon' },
+    { value: ThemeMode.AUTO, label: '系统', icon: 'fa-desktop' },
+  ];
+
+  return `
+    <div class="space-y-6">
+      <!-- 主题模式 -->
+      <div>
+        <div class="text-xs font-semibold text-muted-foreground uppercase mb-3">主题模式</div>
+        <div class="flex gap-3">
+          ${tModes.map(m => `
+            <div class="flex-1 flex flex-col items-center justify-center gap-2 py-4 rounded-xl border-2 cursor-pointer transition-all ${theme.mode === m.value ? 'border-primary text-primary bg-primary/5' : 'border-border text-muted-foreground hover:border-primary/50'}" data-mode="${m.value}">
+              <i class="fa-solid ${m.icon} text-lg"></i>
+              <span class="text-xs font-medium">${m.label}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <!-- 半暗色 (仅亮色下显示) -->
+      ${theme.mode !== ThemeMode.DARK ? `
+      <div>
+        <div class="text-xs font-semibold text-muted-foreground uppercase mb-3">区域暗色</div>
+        <div class="space-y-2">
+          ${renderSwitchRow('侧边栏暗色', 'theme.semiDarkSidebar', !!theme.semiDarkSidebar)}
+          ${['sidebar-mixed-nav', 'header-mixed-nav'].includes(app.layout) ? renderSwitchRow('二级侧边栏暗色', 'theme.semiDarkSidebarSub', !!theme.semiDarkSidebarSub) : ''}
+          ${renderSwitchRow('顶栏暗色', 'theme.semiDarkHeader', !!theme.semiDarkHeader)}
+        </div>
+      </div>
+      ` : ''}
+
+      <!-- 主题色 -->
+      <div>
+        <div class="text-xs font-semibold text-muted-foreground uppercase mb-3">主题色</div>
+        <div class="grid grid-cols-7 gap-2">
+          ${Object.entries(BUILTIN_THEMES).filter(([k]) => k !== 'custom').map(([key, t]) => `
+            <div class="w-7 h-7 rounded-full cursor-pointer flex items-center justify-center transition-transform hover:scale-110 shadow-sm border border-border"
+                 data-builtin="${key}"
+                 style="background: hsl(${t.color});"
+                 title="${t.name}">
+                 ${theme.builtinType === key ? `<i class="fa-solid fa-check text-white text-[10px]"></i>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <!-- 圆角 -->
+      <div>
+        <div class="text-xs font-semibold text-muted-foreground uppercase mb-3">圆角风格</div>
+        <div class="flex gap-2">
+          ${[{v:'0',l:'0'},{v:'0.25',l:'0.25'},{v:'0.5',l:'0.5'},{v:'0.75',l:'0.75'},{v:'1',l:'1'}].map(r => `
+            <div class="flex-1 py-1 flex flex-col items-center justify-center rounded-md border-2 cursor-pointer transition-all ${theme.radius === r.v ? 'border-primary text-primary bg-primary/5' : 'border-border text-foreground hover:border-primary/50'}" data-radius="${r.v}">
+              <div class="w-4 h-4 bg-primary mb-1 transition-all" style="border-radius: ${r.v}rem"></div>
+              <span class="text-[11px] font-mono">${r.l}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <!-- 字号 -->
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <div class="text-xs font-semibold text-muted-foreground uppercase">全局字号</div>
+          <span class="text-xs font-medium">${theme.fontSize}px</span>
+        </div>
+        <input type="range" class="w-full h-1 bg-border rounded-lg appearance-none cursor-pointer" id="font-slider" min="12" max="20" value="${theme.fontSize}">
+      </div>
+    </div>
+  `;
+}
+
+
+
+
+function renderGeneralContent() {
+  return `
+    <div class="space-y-6">
+      ${renderGeneralSection()}
+      <div class="w-full h-[1px] bg-border"></div>
+      ${renderCopyrightSection()}
+    </div>
+  `;
+}
+
+function renderFullLayoutContent() {
+  return `
+    <div class="space-y-6">
+      ${renderLayoutContent()}
+      <div class="w-full h-[1px] bg-border"></div>
+      ${renderContentWidthSection ? renderContentWidthSection() : ''}
+      <div class="w-full h-[1px] bg-border"></div>
+      ${renderSidebarSection()}
+      <div class="w-full h-[1px] bg-border"></div>
+      ${renderHeaderSection()}
+      <div class="w-full h-[1px] bg-border"></div>
+      ${renderTabbarSection()}
+      <div class="w-full h-[1px] bg-border"></div>
+      ${renderBreadcrumbSection()}
+    </div>
+  `;
+}
+
+function renderContentWidthSection() {
+  const { app } = AppState.preferences;
+  return `
+    <div class="space-y-4">
+      <div class="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-1">内容区宽度</div>
+      <div class="flex gap-4">
+        <div class="flex-1 flex flex-col items-center gap-2 cursor-pointer group" data-content-compact="wide">
+          <div class="w-full aspect-[3/2] rounded-md border-2 overflow-hidden transition-all flex items-center justify-center ${app.contentCompact === 'wide' ? 'border-primary shadow-sm bg-primary/5' : 'border-border group-hover:border-primary/50'}">
+            <svg viewBox="0 0 48 32" class="w-full h-full p-2"><rect x="2" y="2" width="44" height="28" rx="1" fill="none" stroke="currentColor" opacity="0.3"/><rect x="4" y="4" width="40" height="24" rx="0.5" fill="currentColor" opacity="0.15"/></svg>
+          </div>
+          <span class="text-[11px] font-medium ${app.contentCompact === 'wide' ? 'text-primary' : 'text-muted-foreground'}">流式</span>
+        </div>
+        <div class="flex-1 flex flex-col items-center gap-2 cursor-pointer group" data-content-compact="compact">
+          <div class="w-full aspect-[3/2] rounded-md border-2 overflow-hidden transition-all flex items-center justify-center ${app.contentCompact === 'compact' ? 'border-primary shadow-sm bg-primary/5' : 'border-border group-hover:border-primary/50'}">
+            <svg viewBox="0 0 48 32" class="w-full h-full p-2"><rect x="2" y="2" width="44" height="28" rx="1" fill="none" stroke="currentColor" opacity="0.3"/><rect x="12" y="4" width="24" height="24" rx="0.5" fill="currentColor" opacity="0.15"/></svg>
+          </div>
+          <span class="text-[11px] font-medium ${app.contentCompact === 'compact' ? 'text-primary' : 'text-muted-foreground'}">定宽</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderPrefFooter() {
+  return `
+    <div class="flex items-center gap-3 p-4 border-t border-border bg-muted/20 shrink-0">
+      <button class="flex-1 bg-background border border-border hover:bg-muted text-foreground px-4 py-2 text-[13px] rounded-md font-medium transition-colors" id="pref-copy-btn">
+        复制配置
+      </button>
+      <button class="flex-1 bg-primary text-primary-foreground hover:bg-primary/90 px-4 py-2 text-[13px] rounded-md font-medium transition-colors shadow-sm" id="pref-save-btn">
+        保存配置
+      </button>
+    </div>
+  `;
+}
+
+// ── Switch Row Helper ─────────────────────────────────────────
+
+
+function renderSwitchRow(label, configKey, value, disabled = false) {
+  const [cat, key] = configKey.split('.');
+  return `
+    <div class="my-1 flex w-full items-center justify-between rounded-md px-2 py-2.5 hover:bg-accent cursor-pointer ${disabled ? 'pointer-events-none opacity-50' : ''}" data-switch-wrapper="${cat}.${key}">
+      <span class="text-sm">${label}</span>
+      <button class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${value ? 'bg-primary' : 'bg-border'}"
+              data-pref="${cat}.${key}"
+              data-val="${value ? '1' : '0'}">
+        <span class="pointer-events-none block h-4 w-4 rounded-full bg-background shadow-lg ring-0 transition-transform ${value ? 'translate-x-4' : 'translate-x-0'}"></span>
+      </button>
+    </div>
+  `;
+}
+
+// ── Drawer Events ─────────────────────────────────────────────
+
+function attachDrawerEvents() {
+  // Close
+  document.getElementById('pref-overlay')?.addEventListener('click', closeDrawer);
+  document.getElementById('pref-close-btn')?.addEventListener('click', closeDrawer);
+
+  // Tab switching
+  document.querySelectorAll('[data-ptab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      AppState.drawerTab = btn.getAttribute('data-ptab');
+      renderPreferencesDrawer();
+    });
+  });
+
+    // Theme mode
+  document.querySelectorAll('[data-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      updatePref('theme', 'mode', btn.getAttribute('data-mode'));
+      applyCSSVariables();
+      renderLayout();
+      renderPreferencesDrawer();
+    });
+  });
+
+  // Builtin themes
+  document.querySelectorAll('[data-builtin]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const type = btn.getAttribute('data-builtin');
+      const t = BUILTIN_THEMES[type];
+      updatePref('theme', 'builtinType', type);
+      if (t && t.color) updatePref('theme', 'colorPrimary', t.color);
+      applyCSSVariables();
+      renderPreferencesDrawer();
+    });
+  });
+
+  // Color picker
+  document.getElementById('color-picker')?.addEventListener('input', e => {
+    const hsl = hexToHSL(e.target.value);
+    updatePref('theme', 'colorPrimary', hsl);
+    updatePref('theme', 'builtinType', 'custom');
+    applyCSSVariables();
+    // Update label
+    const label = document.querySelector('.color-name');
+    if (label) label.textContent = `hsl(${hsl})`;
+  });
+
+  // Reset color
+  document.getElementById('reset-color')?.addEventListener('click', () => {
+    updatePref('theme', 'colorPrimary', '212 100% 45%');
+    updatePref('theme', 'builtinType', 'default');
+    applyCSSVariables();
+    renderPreferencesDrawer();
+  });
+
+  // Radius
+  document.querySelectorAll('[data-radius]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      updatePref('theme', 'radius', btn.getAttribute('data-radius'));
+      applyCSSVariables();
+      renderPreferencesDrawer();
+    });
+  });
+
+  // Font slider
+  document.getElementById('font-slider')?.addEventListener('input', e => {
+    updatePref('theme', 'fontSize', parseInt(e.target.value, 10));
+    applyCSSVariables();
+  });
+
+  // Layout presets
+  document.querySelectorAll('[data-layout]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      updatePref('app', 'layout', btn.getAttribute('data-layout'));
+      renderPreferencesDrawer();
+      renderLayout();
+    });
+  });
+
+  // Content compact
+  document.querySelectorAll('[data-content-compact]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      updatePref('app', 'contentCompact', btn.getAttribute('data-content-compact'));
+      renderPreferencesDrawer();
+      renderLayout();
+    });
+  });
+
+  // Switches
+    document.querySelectorAll('button[data-pref]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [cat, key] = btn.getAttribute('data-pref').split('.');
+      const currentVal = btn.getAttribute('data-val') === '1';
+      updatePref(cat, key, !currentVal);
+      applyCSSVariables();
+      renderLayout();
+      renderPreferencesDrawer();
+      if (key === 'watermark') renderWatermark();
+    });
+  });
+
+  // Watermark input
+  document.getElementById('watermark-input')?.addEventListener('input', e => {
+    updatePref('app', 'watermarkContent', e.target.value);
+    renderWatermark();
+  });
+
+  // Copyright inputs
+  document.getElementById('copyright-company-name')?.addEventListener('input', e => {
+    updatePref('copyright', 'companyName', e.target.value);
+    renderPreferencesDrawer();
+  });
+  document.getElementById('copyright-date')?.addEventListener('input', e => {
+    updatePref('copyright', 'date', e.target.value);
+    renderPreferencesDrawer();
+  });
+  document.getElementById('copyright-icp')?.addEventListener('input', e => {
+    updatePref('copyright', 'icp', e.target.value);
+    renderPreferencesDrawer();
+  });
+
+  document.querySelectorAll('select[data-pref]').forEach(sel => { sel.addEventListener('change', () => { const [cat, k] = sel.getAttribute('data-pref').split('.'); updatePref(cat, k, sel.value); applyCSSVariables(); renderLayout(); renderPreferencesDrawer(); }); });
+
+  // Sidebar width slider
+  document.getElementById('sidebar-width-slider')?.addEventListener('input', e => {
+    updatePref('sidebar', 'width', parseInt(e.target.value, 10));
+    applyCSSVariables();
+    renderLayout();
+  });
+
+  // Header height slider
+  document.getElementById('header-height-slider')?.addEventListener('input', e => {
+    updatePref('header', 'height', parseInt(e.target.value, 10));
+    applyCSSVariables();
+    renderLayout();
+  });
+
+  // Save
+  document.getElementById('pref-save-btn')?.addEventListener('click', () => {
+    savePrefs();
+    window.parent?.postMessage({ source: 'proto-shell', type: 'preferences-updated', preferences: AppState.preferences }, '*');
+    closeDrawer();
+    showToast('配置已保存');
+  });
+
+  // Copy
+  document.getElementById('pref-copy-btn')?.addEventListener('click', () => {
+    const config = JSON.stringify(AppState.preferences, null, 2);
+    navigator.clipboard?.writeText(config).then(() => {
+      showToast('配置已复制到剪贴板');
+    }).catch(() => {
+      showToast('复制失败');
+    });
+  });
+
+  // Reset
+  document.getElementById('pref-reset-btn')?.addEventListener('click', () => {
+    AppState.preferences = deepClone(defaultPreferences);
+    AppState.hasChanges = false;
+    applyCSSVariables();
+    renderPreferencesDrawer();
+    renderLayout();
+    showToast('已重置为默认设置');
+  });
+}
+
+function updatePref(category, key, value) {
+  AppState.preferences[category][key] = value;
+  AppState.hasChanges = true;
+}
+
+function closeDrawer() {
+  AppState.isDrawerOpen = false;
+  const root = document.getElementById('pref-drawer-root');
+  if (root) root.innerHTML = '';
+}
+
+// ── Utilities ──────────────────────────────────────────────────
+
+function showToast(msg) {
+  const el = document.getElementById('app-toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.classList.add('hidden'), 2000);
+}
+
+// ── Storage ────────────────────────────────────────────────────
+
+function savePrefs() {
+  Storage.save('preferences', AppState.preferences);
+  Storage.save('tabs', AppState.tabs);
+  Storage.save('activePageId', AppState.activePageId);
+  Storage.save('sidebarCollapsed', AppState.sidebarCollapsed);
+}
+
+function loadPrefs() {
+  const shellCfg = window.__ADMIN_SHELL_CFG__ || {};
+  AppState.preferences = deepMerge(deepClone(defaultPreferences), deepClone(shellCfg.preferences || {}));
+  const saved = Storage.load('preferences');
+  if (saved) {
+    AppState.preferences = deepMerge(AppState.preferences, saved);
+  }
+  const savedTabs = Storage.load('tabs');
+  if (savedTabs?.length) AppState.tabs = savedTabs;
+  // URL 显式指定 ?page= 时永远优先于 localStorage 里上次激活页
+  const savedActive = Storage.load('activePageId');
+  if (shellCfg.explicitPage && shellCfg.initialPage) {
+    AppState.activePageId = shellCfg.initialPage;
+  } else if (savedActive) {
+    AppState.activePageId = savedActive;
+  }
+  const savedCollapsed = Storage.load('sidebarCollapsed');
+  if (savedCollapsed !== null) AppState.sidebarCollapsed = savedCollapsed;
+}
+
+// ── Shortcut Keys ─────────────────────────────────────────────
+
+function registerShortcuts() {
+  document.addEventListener('keydown', e => {
+    // Open Preferences: Alt + S
+    if (e.altKey && e.key === 's') {
+      e.preventDefault();
+      AppState.isDrawerOpen = true;
+      AppState.drawerTab = 'appearance';
+      renderPreferencesDrawer();
+    }
+
+    // Close Drawer: Escape
+    if (e.key === 'Escape' && AppState.isDrawerOpen) {
+      closeDrawer();
+      return;
+    }
+    // 纯净演示：壳内 Esc 通知宿主工作台退出（无宿主或非演示态由宿主自行忽略）
+    if (e.key === 'Escape') {
+      try { window.parent.postMessage({ source: 'proto-shell', type: 'present-exit' }, '*'); } catch (err) { /* ignore */ }
+    }
+  });
+}
+
+// ── PostMessage API ────────────────────────────────────────────
+
+function handleMessage(event) {
+  const payload = event.data || {};
+  // 业务页内请求真跳转（data-nav / protoNav）：同后台页直接切页，跨端则冒泡给外层 viewer
+  if (payload.source === 'proto-shell' && payload.type === 'page-navigate-request' && payload.pageId) {
+    const targetId = String(payload.pageId).trim();
+    const existsInAdmin = navGroups.some(g => (g.items || []).some(i => i.id === targetId));
+    if (existsInAdmin) {
+      navigateTo(targetId);
+    } else {
+      try { window.parent.postMessage(payload, '*'); } catch (err) { /* ignore */ }
+    }
+    return;
+  }
+  // 业务页预览会话过期：兜底页只发 window.parent，中间层必须继续上报宿主工作台触发续签
+  if (payload.source === 'proto-fallback' && payload.type === 'preview-expired') {
+    const inner = document.getElementById('admin-page-frame');
+    if (inner && event.source === inner.contentWindow) {
+      try { window.parent.postMessage(payload, '*'); } catch (err) { /* ignore */ }
+    }
+    return;
+  }
+  if (payload.source === 'proto-annotate-host') {
+    if (payload.type === 'enable' && window.__ADMIN_SHELL_CFG__) {
+      window.__ADMIN_SHELL_CFG__.annotate = true;
+    } else if (payload.type === 'disable' && window.__ADMIN_SHELL_CFG__) {
+      window.__ADMIN_SHELL_CFG__.annotate = false;
+    }
+    const frame = document.getElementById('admin-page-frame');
+    if (frame && frame.contentWindow) {
+      frame.contentWindow.postMessage(payload, '*');
+    }
+    return;
+  }
+  const { type, data, token, pageId } = payload;
+  // 只接受宿主工作台/外层 viewer 的显式切页指令
+  if (payload.source !== 'proto-shell-host') return;
+  switch (type) {
+    case 'navigate':
+      if (data?.pageId) navigateTo(data.pageId);
+      if (pageId) navigateTo(pageId);
+      break;
+    case 'reload-page': {
+      const targetId = pageId || data?.pageId;
+      if (targetId && AppState.activePageId === targetId) {
+        if (!swapAdminFrame(targetId, { cacheBust: true })) {
+          const frame = document.getElementById('admin-page-frame');
+          if (frame) {
+            const nextUrl = resolveAdminIframeUrl(targetId, true);
+            if (nextUrl) frame.src = nextUrl;
+          }
+        }
+      }
+      break;
+    }
+    case 'apply-config':
+      AppState.preferences = deepMerge(AppState.preferences, data || {});
+      if (data?.sidebar?.collapsed !== undefined) AppState.sidebarCollapsed = data.sidebar.collapsed;
+      applyCSSVariables();
+      renderLayout();
+      break;
+    case 'apply-token':
+      AppState.preferences = deepMerge(AppState.preferences, token || {});
+      if (token?.sidebar?.collapsed !== undefined) AppState.sidebarCollapsed = token.sidebar.collapsed;
+      applyCSSVariables();
+      renderLayout();
+      break;
+    case 'open-preferences':
+      AppState.isDrawerOpen = true;
+      renderPreferencesDrawer();
+      break;
+    case 'export-config':
+      event.source.postMessage({ type: 'config-export', data: JSON.stringify(AppState.preferences, null, 2) }, '*');
+      break;
+  }
+}
+
+// ── Init ───────────────────────────────────────────────────────
+
+function init() {
+
+  try {
+    loadPrefs();
+
+    applyCSSVariables();
+
+    renderLayout();
+
+    renderWatermark();
+
+    // Hide loading
+    const loading = document.getElementById('app-loading');
+    if (loading) {
+      loading.classList.add('fade-out');
+      setTimeout(() => loading.remove(), 300);
+    }
+
+    registerShortcuts();
+  } catch (error) {
+    console.error('Init error:', error);
+    // Force hide loading on error
+    const loading = document.getElementById('app-loading');
+    if (loading) loading.remove();
+  }
+
+  // System theme change
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (AppState.preferences.theme.mode === ThemeMode.AUTO) {
+      applyCSSVariables();
+      renderLayout();
+    }
+  });
+
+  window.addEventListener('message', handleMessage);
+}
+
+// Render watermark
+function renderWatermark() {
+  const { app } = AppState.preferences;
+  let watermarkEl = document.getElementById('app-watermark');
+
+  if (!app.watermark || !app.watermarkContent) {
+    if (watermarkEl) watermarkEl.remove();
+    return;
+  }
+
+  if (!watermarkEl) {
+    watermarkEl = document.createElement('div');
+    watermarkEl.id = 'app-watermark';
+    watermarkEl.style.cssText = `
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+      overflow: hidden;
+    `;
+    document.body.appendChild(watermarkEl);
+  }
+
+  // Create watermark pattern
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const text = app.watermarkContent;
+
+  canvas.width = 300;
+  canvas.height = 200;
+
+  ctx.font = '14px sans-serif';
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.rotate(-20 * Math.PI / 180);
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+  const dataURL = canvas.toDataURL();
+  watermarkEl.style.backgroundImage = `url(${dataURL})`;
+  watermarkEl.style.backgroundRepeat = 'repeat';
+}
+
+// Start
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

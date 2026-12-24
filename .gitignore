@@ -1,0 +1,60 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.db
+*.sqlite3
+*.db-wal
+*.db-shm
+.env
+.DS_Store
+node_modules/
+# vite 本地缓存目录
+.vite/
+# vitest 运行输出目录（测试结果 JSON，不入库）
+.vitest/
+dist/
+*.tsbuildinfo
+
+# 运行期产物与抽取数据集（体积大，不入库）
+var/
+# 项目产物数据根（导出包、模型配置等，只在本机，不入库）
+/data/
+# 内部决策与过程文档，仅保留在本机，不入库
+/docs/
+*.log
+*.pid
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+.beads-credential-key
+.beads.gate.lock
+
+# 浏览器自动化产物
+.playwright-cli/
+
+# lefthook 本地钩子目录（lefthook install 生成，不入库）
+.githooks/
+
+# 历史原型产物（迁移前的旧布局 apps/api/var/prototypes，迁移后为空）与运行期配置，只保留在本机
+# 已由上面的 var/ 覆盖；这里显式再写一条，避免将来改动 var/ 规则时把旧产物放进来。
+apps/api/var/
+# Pi agent 运行期配置与会话（models.json / settings.json / mcp.json / sessions）；
+# 只保留 *.example.json 作为模板。
+apps/agents/.pi/agent/*
+!apps/agents/.pi/agent/*.example.json
+
+# 第二段预览用：预览数据根、临时 AI 配置、旧原型根副本，只在本机
+.preview-data/
+.preview-ai/
+.preview-old-prototypes/
+
+# AI 工具本机配置与出图工具回执（不入库）
+.claude/
+.cursor/
+atomicreq-architecture*.json
+
+# 报价语料不入库：原始报价文件由 CORPUS_ROOT 指向仓库外的目录，
+# 万一在仓库里建了同名的报价目录，直接忽略，避免误提交大体积客户资料。
+*报价*/

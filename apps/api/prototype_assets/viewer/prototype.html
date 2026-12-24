@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>原型浏览器</title>
+  <style>
+    /* 嵌入工作台时在首帧即隐藏侧栏与内层手机边框，避免 Tailwind 与脚本执行前闪出双层手机壳 */
+    html[data-embed="1"] #sidebar,
+    html[data-embed="1"] #navToggle {
+      display: none !important;
+    }
+    html[data-embed="1"] #phoneWrap {
+      padding: 0 !important;
+    }
+    html[data-embed="1"] #phoneFrame {
+      width: 100% !important;
+      height: 100% !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      transform: none !important;
+    }
+  </style>
+  <script src="/static/vendor/tailwindcss.js"></script>
+  <script src="./config.js"></script>
+</head>
+<body class="bg-gray-100 m-0 p-0 overflow-hidden text-sm flex h-screen">
+
+  <div id="sidebar" class="w-64 bg-white border-r border-gray-200 flex flex-col pt-4 shadow-sm z-10 hidden md:flex shrink-0">
+    <div class="px-4 pb-4 border-b border-gray-200 flex items-start justify-between gap-2">
+      <div class="min-w-0">
+        <h1 class="font-bold text-lg text-gray-800" id="projectTitle">项目名称</h1>
+        <p class="text-xs text-gray-400 mt-1" id="projectVersion">v1.0</p>
+      </div>
+      <button id="collapseNav" type="button" class="shrink-0 text-[11px] text-gray-400 hover:text-gray-600" title="收起页面目录">收起</button>
+    </div>
+    <div class="flex-1 overflow-y-auto" id="navModules"></div>
+  </div>
+
+  <button id="navToggle" type="button" aria-label="展开页面目录" class="fixed left-0 top-1/2 z-50 hidden -translate-y-1/2 rounded-r-md border border-l-0 border-gray-200 bg-white px-1.5 py-3 text-xs text-gray-500 shadow-sm hover:bg-gray-50" title="展开页面目录">☰</button>
+
+  <div class="flex-1 flex flex-col relative bg-slate-50 min-w-0">
+    <!-- 大屏/终端页缩放控制浮条 -->
+    <div id="scaleToggle" class="absolute right-3 top-3 z-50 hidden items-center gap-0.5 rounded-full border border-gray-200 bg-white/90 px-1 py-0.5 text-[11px] text-gray-500 shadow-sm backdrop-blur">
+      <button id="scaleFitBtn" type="button" class="rounded-full px-2 py-0.5 hover:text-blue-600 bg-blue-50 text-blue-600" title="按窗口等比缩放">自适应</button>
+      <button id="scaleOneBtn" type="button" class="rounded-full px-2 py-0.5 hover:text-blue-600" title="按设计稿原始尺寸显示（可滚动）">100%</button>
+    </div>
+
+    <div class="flex-1 overflow-hidden h-full" id="stage">
+      <!-- 移动端：单层手机框（无刘海），按容器高度等比缩放 -->
+      <div id="phoneWrap" class="absolute inset-0 flex items-center justify-center p-4 overflow-hidden">
+        <div id="phoneFrame" class="w-[375px] h-[812px] shrink-0 bg-white rounded-[2.5rem] shadow-2xl overflow-hidden border-[6px] border-slate-800 relative ring-1 ring-slate-900/5">
+          <iframe id="previewIframe" src="about:blank" sandbox="allow-scripts allow-forms" class="w-full h-full border-0 bg-white"></iframe>
+        </div>
+      </div>
+      <!-- 大屏/自助终端：1920×1080 设计稿等比缩放舞台（无同源沙箱隔离 AI 生成页面） -->
+      <div id="scaleStage" class="absolute inset-0 hidden items-center justify-center overflow-hidden bg-slate-950">
+        <div id="scaleHost" class="origin-center shrink-0" style="width: 1920px; height: 1080px;">
+          <iframe id="screenFrame" src="about:blank" sandbox="allow-scripts allow-forms" class="w-[1920px] h-[1080px] border-0 bg-slate-950"></iframe>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      if (!window.prototypeConfig) return;
+
+      var ctx = window.__PROTO_CTX__ || {};
+      var embedMode = Boolean(ctx.embed);
+      var annotateEnabled = Boolean(ctx.annotate) || /[?&]annotate=1\b/.test(window.location.search);
+      var runId = String(ctx.runId || '');
+      var config = window.prototypeConfig;
+      var project = config.project || {};
+
+      document.getElementById('projectTitle').innerText = project.title || project.name || '未命名项目';
+      document.getElementById('projectVersion').innerText = project.version || 'v1.0';
+
+      var sidebar = document.getElementById('sidebar');
+      var navToggle = document.getElementById('navToggle');
+      var collapseNav = document.getElementById('collapseNav');
+      var stage = document.getElementById('stage');
+      var phoneWrap = document.getElementById('phoneWrap');
+      var phoneFrame = document.getElementById('phoneFrame');
+      var previewIframe = document.getElementById('previewIframe');
+      var scaleStage = document.getElementById('scaleStage');
+      var scaleHost = document.getElementById('scaleHost');
+      var screenFrame = document.getElementById('screenFrame');
+      var scaleToggle = document.getElementById('scaleToggle');
+      var scaleMode = 'fit';
+
+      // 嵌入态：目录由工作台左栏承担，viewer 不再显示侧栏与 ☰ 按钮
+      if (embedMode) {
+        sidebar.style.display = 'none';
+        navToggle.classList.add('hidden');
+        navToggle.style.display = 'none';
+      }
+
+      function setNav(open) {
+        if (embedMode) return;
+        var desktop = window.innerWidth >= 768;
+        sidebar.style.display = open && desktop ? 'flex' : 'none';
+        navToggle.classList.toggle('hidden', !desktop || open);
+      }
+      collapseNav.onclick = function () { setNav(false); };
+      navToggle.onclick = function () { setNav(true); };
+
+      function withAnnotateQuery(rawUrl) {
+        if (!annotateEnabled || !rawUrl) return rawUrl;
+        if (/[?&]annotate=1\b/.test(rawUrl)) return rawUrl;
+        return rawUrl + (rawUrl.indexOf('?') >= 0 ? '&' : '?') + 'annotate=1';
+      }
+
+      function withRunQuery(rawUrl) {
+        if (!runId || !rawUrl) return rawUrl;
+        if (/[?&]run_id=/.test(rawUrl)) return rawUrl;
+        return rawUrl + (rawUrl.indexOf('?') >= 0 ? '&' : '?') + 'run_id=' + encodeURIComponent(runId);
+      }
+
+      function withCacheBust(rawUrl) {
+        if (!rawUrl) return rawUrl;
+        var cleaned = rawUrl
+          .replace(/([?&])_t=\d+(&?)/, function (_, sep, tail) { return tail ? sep : ''; })
+          .replace(/[?&]$/, '');
+        return cleaned + (cleaned.indexOf('?') >= 0 ? '&' : '?') + '_t=' + Date.now();
+      }
+
+      function isNavHidden(page) {
+        return !!(page && (page.navHidden === true || page.nav === false || page.hidden === true));
+      }
+
+      function normalizeModules(cfg) {
+        if (Array.isArray(cfg.modules) && cfg.modules.length) {
+          return cfg.modules.map(function (m) {
+            return {
+              id: m.id,
+              title: m.title || m.name || m.id,
+              type: m.type || m.channel || '',
+              pages: (m.pages || []).map(function (p) { return normalizePage(p, m); })
+            };
+          });
+        }
+        var groups = [];
+        var index = {};
+        (cfg.routes || []).forEach(function (route) {
+          var page = normalizePage(route, {});
+          var moduleName = (route.module || '').trim();
+          var defaultLabel = page.channel === 'screen' ? '数据大屏'
+            : (page.channel === 'kiosk' ? '自助终端' : (page.channel === 'admin' ? '管理后台' : '移动端'));
+          var key = moduleName ? (page.channel + '::' + moduleName) : (page.channel + '::');
+          if (!index[key]) {
+            index[key] = {
+              id: key,
+              title: moduleName || defaultLabel,
+              type: page.channel,
+              pages: []
+            };
+            groups.push(index[key]);
+          }
+          index[key].pages.push(page);
+        });
+        return groups;
+      }
+
+      function normalizePage(page, module) {
+        var path = page.path || (page.filename ? './pages/' + page.filename : '');
+        var prefix = String(page.id || '').charAt(0).toUpperCase();
+        var rawChannel = String(page.channel || module.type || '').toLowerCase();
+        var channel = 'mobile';
+        if (rawChannel === 'screen' || prefix === 'C' || /\/screen\//.test(path)) {
+          channel = 'screen';
+        } else if (rawChannel === 'kiosk' || prefix === 'T') {
+          // T## 前缀 = 自助终端/一体机页：独立触控画布，不进 PC 后台壳
+          channel = 'kiosk';
+        } else if (rawChannel === 'admin' || rawChannel === 'web' || rawChannel === 'pc' || prefix === 'A' || /\/admin\//.test(path)) {
+          channel = 'admin';
+        } else if (rawChannel === 'mobile' || prefix === 'M') {
+          channel = 'mobile';
+        }
+        return {
+          id: page.id,
+          title: page.title || page.id,
+          path: path,
+          channel: channel,
+          navHidden: isNavHidden(page)
+        };
+      }
+
+      var modules = normalizeModules(config);
+      var nav = document.getElementById('navModules');
+      var activeLi = null;
+      var activeFrame = null;
+      var activeChannel = null;
+      var activePage = null;
+      var adminShellReady = false;
+      var mobileShellReady = false;
+      // 全部路由索引（含 navHidden 隐藏页）：?page= 与宿主 navigate 都要能查到
+      var pageIndex = {};
+
+      function hideFrame(el) {
+        if (!el) return;
+        if (el === screenFrame) {
+          scaleStage.classList.add('hidden');
+          scaleStage.classList.remove('flex');
+          scaleToggle.classList.add('hidden');
+          scaleToggle.classList.remove('flex');
+        } else {
+          el.classList.add('hidden');
+        }
+      }
+
+      // ── 大屏/终端缩放舞台 ──
+      var SCALE_DESIGN = { width: 1920, height: 1080 };
+
+      function fitScaleStage() {
+        if (scaleStage.classList.contains('hidden')) return;
+        var rect = stage.getBoundingClientRect();
+        if (scaleMode === 'one') {
+          scaleHost.style.transform = 'scale(1)';
+          scaleStage.style.overflow = 'auto';
+          scaleStage.classList.remove('items-center', 'justify-center');
+          scaleStage.classList.add('items-start', 'justify-start');
+          scaleHost.style.margin = '24px';
+          return;
+        }
+        var scale = Math.min(rect.width / SCALE_DESIGN.width, rect.height / SCALE_DESIGN.height);
+        scaleHost.style.transform = 'scale(' + scale + ')';
+        scaleStage.style.overflow = 'hidden';
+        scaleStage.classList.add('items-center', 'justify-center');
+        scaleStage.classList.remove('items-start', 'justify-start');
+        scaleHost.style.margin = '0';
+      }
+
+      document.getElementById('scaleFitBtn').onclick = function () { scaleMode = 'fit'; syncScaleButtons(); fitScaleStage(); };
+      document.getElementById('scaleOneBtn').onclick = function () { scaleMode = 'one'; syncScaleButtons(); fitScaleStage(); };
+      function syncScaleButtons() {
+        var fitBtn = document.getElementById('scaleFitBtn');
+        var oneBtn = document.getElementById('scaleOneBtn');
+        fitBtn.className = 'rounded-full px-2 py-0.5 hover:text-blue-600' + (scaleMode === 'fit' ? ' bg-blue-50 text-blue-600' : '');
+        oneBtn.className = 'rounded-full px-2 py-0.5 hover:text-blue-600' + (scaleMode === 'one' ? ' bg-blue-50 text-blue-600' : '');
+      }
+
+      if (window.ResizeObserver) {
+        new ResizeObserver(function () {
+          fitScaleStage();
+          fitPhoneStage();
+        }).observe(stage);
+      }
+      window.addEventListener('resize', function () { fitScaleStage(); fitPhoneStage(); });
+
+      // ── 移动端手机框按容器高度等比缩放 ──
+      var PHONE_DESIGN = { width: 375, height: 812 };
+      var phoneScale = 1;
+
+      function fitPhoneStage() {
+        if (phoneWrap.classList.contains('hidden') || embedMode) {
+          phoneFrame.style.transform = '';
+          return;
+        }
+        var rect = phoneWrap.getBoundingClientRect();
+        var scale = Math.min(rect.width / PHONE_DESIGN.width, rect.height / PHONE_DESIGN.height);
+        phoneScale = scale;
+        phoneFrame.style.transform = 'scale(' + scale + ')';
+      }
+
+      function highlightPage(liEl) {
+        if (activeLi) activeLi.classList.remove('bg-blue-50', 'text-blue-600', 'font-medium');
+        activeLi = liEl || null;
+        if (activeLi) activeLi.classList.add('bg-blue-50', 'text-blue-600', 'font-medium');
+      }
+
+      // 内层画布加载完成时补发一次打点状态，避免开关消息落在加载窗口期丢失
+      function resendAnnotateOnLoad(frame) {
+        frame.addEventListener('load', function () {
+          if (!annotateEnabled || activeFrame !== frame || !frame.contentWindow) return;
+          frame.contentWindow.postMessage({ source: 'proto-annotate-host', type: 'enable' }, '*');
+        });
+      }
+      resendAnnotateOnLoad(previewIframe);
+      resendAnnotateOnLoad(screenFrame);
+
+      function loadPage(page, liEl) {
+        highlightPage(liEl);
+
+        activeChannel = page.channel;
+        activePage = page;
+
+        if (page.channel === 'admin') {
+          setNav(false);
+          phoneWrap.classList.add('hidden');
+          hideFrame(screenFrame);
+          var adminFrame = document.getElementById('adminFrame');
+          if (!adminFrame) {
+            adminFrame = document.createElement('iframe');
+            adminFrame.id = 'adminFrame';
+            adminFrame.className = 'absolute inset-0 w-full h-full border-0 bg-white';
+            stage.appendChild(adminFrame);
+            resendAnnotateOnLoad(adminFrame);
+          }
+          adminFrame.classList.remove('hidden');
+          if (page.navHidden) {
+            // 隐藏页（如登录页）不进后台壳，整屏直展页面本身；套上与其它画布一致的无同源沙箱
+            adminShellReady = false;
+            adminFrame.setAttribute('sandbox', 'allow-scripts allow-forms');
+            adminFrame.src = withRunQuery(withAnnotateQuery(page.path));
+          } else if (adminShellReady && adminFrame.contentWindow) {
+            // 同在后台壳内切页：直接消息转发，不销毁重建壳体，消除闪烁
+            adminFrame.contentWindow.postMessage(
+              { source: 'proto-shell-host', type: 'navigate', pageId: page.id },
+              '*'
+            );
+          } else {
+            adminFrame.removeAttribute('sandbox');
+            adminFrame.src = withRunQuery(withAnnotateQuery(
+              '/prototype-admin/' + encodeURIComponent(ctx.pid || '') +
+              '?page=' + encodeURIComponent(page.id)
+            ));
+            adminShellReady = true;
+          }
+          activeFrame = adminFrame;
+        } else if (page.channel === 'screen' || page.channel === 'kiosk') {
+          setNav(false);
+          phoneWrap.classList.add('hidden');
+          hideFrame(document.getElementById('adminFrame'));
+          scaleStage.classList.remove('hidden');
+          scaleStage.classList.add('flex');
+          scaleToggle.classList.remove('hidden');
+          scaleToggle.classList.add('flex');
+          screenFrame.src = withRunQuery(withAnnotateQuery(page.path));
+          activeFrame = screenFrame;
+          fitScaleStage();
+        } else {
+          setNav(true);
+          hideFrame(document.getElementById('adminFrame'));
+          hideFrame(screenFrame);
+          phoneWrap.classList.remove('hidden');
+          if (embedMode) {
+            // 嵌入态不套第二层手机框与留白，画布尺寸交给工作台容器
+            phoneWrap.className = 'absolute inset-0 flex items-center justify-center overflow-hidden';
+            phoneFrame.className = 'w-full h-full bg-white overflow-hidden relative';
+            previewIframe.className = 'w-full h-full border-0 bg-white';
+            phoneFrame.style.transform = '';
+          } else {
+            phoneWrap.className = 'absolute inset-0 flex items-center justify-center p-4 overflow-hidden';
+            phoneFrame.className = 'w-[375px] h-[812px] shrink-0 bg-white rounded-[2.5rem] shadow-2xl overflow-hidden border-[6px] border-slate-800 relative ring-1 ring-slate-900/5';
+            previewIframe.className = 'w-full h-full border-0 bg-white';
+            fitPhoneStage();
+          }
+          if (page.navHidden) {
+            mobileShellReady = false;
+            previewIframe.setAttribute('sandbox', 'allow-scripts allow-forms');
+            previewIframe.src = withRunQuery(withAnnotateQuery(page.path));
+          } else if (mobileShellReady && previewIframe.contentWindow) {
+            // 同在移动端壳内切页：直接消息转发，不销毁重建手机壳，消除闪烁
+            previewIframe.contentWindow.postMessage(
+              { source: 'proto-shell-host', type: 'navigate', pageId: page.id },
+              '*'
+            );
+          } else {
+            previewIframe.removeAttribute('sandbox');
+            previewIframe.src = withRunQuery(withAnnotateQuery(
+              '/prototype-mobile/' + encodeURIComponent(ctx.pid || '') +
+              '?page=' + encodeURIComponent(page.id)
+            ));
+            mobileShellReady = true;
+          }
+          activeFrame = previewIframe;
+        }
+      }
+
+      // ── 双向切页同步 ──
+      // 宿主工作台发来的显式切页（左目录点击）；admin 壳内部切页会以 page-navigate 回传
+      window.addEventListener('message', function (event) {
+        var data = event.data || {};
+        if (data.source === 'proto-annotate-host') {
+          if (data.type === 'enable') annotateEnabled = true;
+          else if (data.type === 'disable') annotateEnabled = false;
+          if (activeFrame && activeFrame.contentWindow) {
+            activeFrame.contentWindow.postMessage(data, '*');
+          }
+          return;
+        }
+        // 纯净演示 Esc 退出 / 预览会话过期：中间层必须继续上报给宿主工作台，否则嵌套路直接失效
+        if (
+          (data.source === 'proto-shell' && data.type === 'present-exit') ||
+          (data.source === 'proto-fallback' && data.type === 'preview-expired')
+        ) {
+          if (activeFrame && event.source === activeFrame.contentWindow) {
+            try { window.parent.postMessage(data, '*'); } catch (e) { /* 跨沙箱转发失败静默跳过 */ }
+          }
+          return;
+        }
+        if (data.source === 'proto-shell-host' && data.type === 'navigate' && data.pageId) {
+          var target = findByPageId(data.pageId);
+          if (target) loadPage(target.page, target.li);
+          return;
+        }
+        if (data.source === 'proto-shell-host' && data.type === 'reload-page' && data.pageId) {
+          var inShell = Boolean(
+            activePage &&
+            !activePage.navHidden &&
+            (activePage.channel === 'admin' || activePage.channel === 'mobile')
+          );
+          if (inShell && activeFrame && activeFrame.contentWindow) {
+            activeFrame.contentWindow.postMessage(data, '*');
+          } else if (activePage && activePage.id === data.pageId && activeFrame) {
+            var currentSrc = activeFrame.getAttribute('src') || activeFrame.src;
+            if (currentSrc && currentSrc !== 'about:blank') {
+              activeFrame.src = withCacheBust(currentSrc);
+            }
+          }
+          return;
+        }
+        if (data.source === 'proto-shell' && data.type === 'page-navigate-request' && data.pageId) {
+          var reqTarget = findByPageId(data.pageId);
+          if (reqTarget) {
+            loadPage(reqTarget.page, reqTarget.li);
+            try {
+              window.parent.postMessage({
+                source: 'proto-shell',
+                type: 'page-navigate',
+                pageId: reqTarget.page.id
+              }, '*');
+            } catch (e) { /* 忽略 */ }
+          }
+          return;
+        }
+        if (data.source === 'proto-shell' && data.type === 'page-navigate' && data.pageId) {
+          // admin / mobile 壳内部切页：只同步目录高亮并上报给工作台，绝不重置壳 iframe。
+          var found = findByPageId(data.pageId);
+          var inAdminShell = activeFrame && activeFrame === document.getElementById('adminFrame');
+          var inMobileShell = activeFrame === previewIframe && activePage && !activePage.navHidden;
+          if (found && (inAdminShell || inMobileShell)) {
+            activePage = found.page;
+            highlightPage(found.li);
+          }
+          try {
+            window.parent.postMessage({
+              source: 'proto-shell',
+              type: 'page-navigate',
+              pageId: data.pageId
+            }, '*');
+          } catch (e) { /* 跨沙箱转发失败静默跳过 */ }
+        }
+      });
+
+      function findByPageId(pageId) {
+        return pageIndex[pageId] || null;
+      }
+
+      var firstPage = null;
+      modules.forEach(function (mod) {
+        var modEl = document.createElement('div');
+        modEl.className = 'mt-4 px-4';
+        var heading = document.createElement('h2');
+        heading.className = 'text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2';
+        heading.innerText = mod.title;
+        modEl.appendChild(heading);
+
+        var ul = document.createElement('ul');
+        ul.className = 'space-y-1';
+
+        mod.pages.forEach(function (page) {
+          var entry = { page: page, li: null };
+          pageIndex[page.id] = entry;
+          // 隐藏页不进侧栏目录，但仍可被 ?page= / 宿主 navigate 直接打开
+          if (page.navHidden) {
+            if (ctx.page && page.id === ctx.page) firstPage = entry;
+            return;
+          }
+          var li = document.createElement('li');
+          li.className = 'cursor-pointer px-3 py-2 rounded-md hover:bg-blue-50 text-gray-600 hover:text-blue-600 transition-colors flex justify-between items-center';
+          li.setAttribute('data-page-id', page.id);
+          var titleSpan = document.createElement('span');
+          titleSpan.textContent = page.title;
+          li.appendChild(titleSpan);
+          if (page.channel === 'admin' || page.channel === 'screen' || page.channel === 'kiosk') {
+            var badge = document.createElement('span');
+            badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-400';
+            badge.textContent = page.channel === 'screen' ? '大屏' : (page.channel === 'kiosk' ? '终端' : '后台');
+            li.appendChild(badge);
+          }
+          li.onclick = function () {
+            loadPage(page, li);
+            // 与工作台同步当前页（无 embed 宿主时 postMessage 无接收方，静默即可）
+            try {
+              window.parent.postMessage({
+                source: 'proto-shell',
+                type: 'page-navigate',
+                pageId: page.id
+              }, '*');
+            } catch (e) { /* 忽略 */ }
+          };
+          entry.li = li;
+          ul.appendChild(li);
+          if (!firstPage) firstPage = entry;
+          if (ctx.page && page.id === ctx.page) firstPage = entry;
+        });
+
+        modEl.appendChild(ul);
+        nav.appendChild(modEl);
+      });
+
+      if (firstPage) loadPage(firstPage.page, firstPage.li);
+    })();
+  </script>
+</body>
+</html>

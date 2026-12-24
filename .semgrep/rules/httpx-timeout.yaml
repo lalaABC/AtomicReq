@@ -1,0 +1,42 @@
+rules:
+  - id: httpx-timeout
+    languages: [python]
+    severity: ERROR
+    message: >
+      httpx 请求必须显式传 timeout=；不带超时的请求会长时间挂起，拖垮调用方。
+      请为该调用显式添加 timeout= 参数。
+    paths:
+      include:
+        - "/apps/api/**"
+    patterns:
+      - pattern-either:
+          - pattern: httpx.get(...)
+          - pattern: httpx.post(...)
+          - pattern: httpx.put(...)
+          - pattern: httpx.patch(...)
+          - pattern: httpx.delete(...)
+          - pattern: httpx.head(...)
+          - pattern: httpx.request(...)
+          - pattern: httpx.stream(...)
+          - pattern: httpx.Client(...)
+          - pattern: httpx.AsyncClient(...)
+      - pattern-not: httpx.get(timeout=..., ...)
+      - pattern-not: httpx.get(..., timeout=...)
+      - pattern-not: httpx.post(timeout=..., ...)
+      - pattern-not: httpx.post(..., timeout=...)
+      - pattern-not: httpx.put(timeout=..., ...)
+      - pattern-not: httpx.put(..., timeout=...)
+      - pattern-not: httpx.patch(timeout=..., ...)
+      - pattern-not: httpx.patch(..., timeout=...)
+      - pattern-not: httpx.delete(timeout=..., ...)
+      - pattern-not: httpx.delete(..., timeout=...)
+      - pattern-not: httpx.head(timeout=..., ...)
+      - pattern-not: httpx.head(..., timeout=...)
+      - pattern-not: httpx.request(timeout=..., ...)
+      - pattern-not: httpx.request(..., timeout=...)
+      - pattern-not: httpx.stream(timeout=..., ...)
+      - pattern-not: httpx.stream(..., timeout=...)
+      - pattern-not: httpx.Client(timeout=..., ...)
+      - pattern-not: httpx.Client(..., timeout=...)
+      - pattern-not: httpx.AsyncClient(timeout=..., ...)
+      - pattern-not: httpx.AsyncClient(..., timeout=...)

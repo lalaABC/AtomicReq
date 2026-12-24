@@ -1,0 +1,23 @@
+rules:
+  - id: routes-no-direct-db
+    languages: [python]
+    severity: ERROR
+    message: >
+      路由层禁止直接执行数据库查询/写入，必须走 services 层。
+      请把这段数据访问下沉到 app/services/ 中，路由只做参数校验与调用。
+    paths:
+      include:
+        - "/apps/api/app/api/routes/**"
+    patterns:
+      - pattern-either:
+          - pattern: $S.exec(...)
+          - pattern: $S.execute(...)
+          - pattern: $S.add(...)
+          - pattern: $S.commit(...)
+          - pattern: $S.delete(...)
+          - pattern: $S.refresh(...)
+          - pattern: $S.get(...)
+          - pattern: $S.scalar(...)
+      - metavariable-regex:
+          metavariable: $S
+          regex: "(?i).*session.*"

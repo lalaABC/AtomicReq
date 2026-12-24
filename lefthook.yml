@@ -1,0 +1,60 @@
+# Lefthook 总控：pre-commit 只扫暂存文件，pre-push 全量验证，ai 钩子做停笔自检。
+# 首次使用在仓库根目录运行 `npm install`，会自动装好 lefthook 并启用 git 钩子。
+pre-commit:
+  parallel: true
+  commands:
+    api-ruff:
+      glob: "apps/api/**/*.py"
+      run: uv run ruff check --fix {staged_files} && uv run ruff format {staged_files}
+      stage_fixed: true
+    web-biome:
+      glob: "apps/web-next/**/*.{js,jsx,ts,tsx,json,css}"
+      run: npx --no-install biome check --write {staged_files}
+      stage_fixed: true
+    web-ui-guard:
+      glob: "apps/web-next/src/**/*.tsx"
+      root: apps/web-next
+      run: npm run lint:ui
+    agent-biome:
+      glob: "apps/agents/**/*.{js,mjs,ts,tsx,json}"
+      run: npx --no-install biome check --write {staged_files}
+      stage_fixed: true
+    gitleaks:
+      run: gitleaks protect --staged --verbose
+    file-size:
+      glob:
+        - "apps/api/**/*.py"
+        - "!apps/api/tests/**"
+        - "!apps/api/app/alembic/versions/**"
+        - "apps/web-next/src/**/*.ts"
+        - "apps/web-next/src/**/*.tsx"
+        - "apps/agents/**/*.js"
+        - "apps/agents/**/*.mjs"
+        - "apps/agents/**/*.ts"
+        - "apps/agents/**/*.tsx"
+      run: python3 scripts/check_file_size.py {staged_files}
+
+pre-push:
+  parallel: true
+  commands:
+    api-pyright:
+      run: uv run pyright
+    web-tsc:
+      root: apps/web-next
+      run: npx tsc -p tsconfig.app.json --noEmit
+    agent-tsc:
+      root: apps/agents
+      run: npx tsc --noEmit
+    semgrep:
+      run: semgrep --config .semgrep/rules --error
+
+# AI 停笔自检（Beta）：Claude Code 停笔事件为 Stop（PascalCase），Cursor 为 stop（小写）。
+ai:
+  claude:
+    Stop: ai-validate
+  cursor:
+    stop: ai-validate
+
+ai-validate:
+  jobs:
+    - run: sh scripts/ai-validate.sh

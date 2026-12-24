@@ -1,0 +1,335 @@
+{
+  "values": {
+    "estimate.featureHours": { "min": 4, "max": 80 },
+    "growth.acceptanceMinCount": 1,
+    "requirement.questions": { "min": 2, "max": 4 },
+    "requirement.options": { "min": 2, "max": 3 },
+    "requirement.maxConsecutiveClarifyRounds": 2,
+    "requirement.optionTitleChars": { "min": 4, "max": 12 },
+    "requirement.acceptanceCount": { "min": 1, "max": 2 },
+    "document.acceptanceCellMaxChars": 220,
+    "document.paragraphMaxChars": 150,
+    "document.bulletMaxSentences": 2,
+    "document.domainPoints": { "min": 2, "max": 3 },
+    "closureReview.summaryMaxChars": 8000,
+    "closureReview.firstPassMaxIssues": 6,
+    "closureReview.suggestedAnswers": { "min": 2, "max": 3 },
+    "closureReview.dimensions": [
+      "发起与角色",
+      "正常处理与交接",
+      "异常与退回",
+      "结束与验收",
+      "通知与下一节点",
+      "前置数据与规则"
+    ],
+    "prototype.dataRegions": { "min": 2, "max": 5 },
+    "prototype.tableRows": { "min": 6, "max": 8 },
+    "prototype.maxRowActions": 3,
+    "prototype.pageConcurrency": 5,
+    "prototype.maxConcurrentRuns": 4,
+    "prototype.pageTimeoutSeconds": 85,
+    "prototype.bridgeCallTimeoutSeconds": 30,
+    "skills.injectMaxChars": 8000,
+    "wordlists.currency": ["￥", "¥", "人民币", "RMB"],
+    "wordlists.jargon": [
+      "幂等",
+      "SQL",
+      "表结构",
+      "枚举",
+      "权限标识",
+      "主键",
+      "外键",
+      "埋点",
+      "灰度",
+      "熔断",
+      "降级",
+      "SDK",
+      "Token",
+      "缓存",
+      "消息队列",
+      "中间件",
+      "数据库表",
+      "接口文档",
+      "API"
+    ],
+    "wordlists.vagueOptions": [
+      "按常规默认做",
+      "按默认",
+      "按惯例",
+      "需要",
+      "不需要",
+      "待定",
+      "都可以",
+      "其他",
+      "视情况而定",
+      "后续再说",
+      "再议",
+      "暂不明确",
+      "看情况",
+      "另行确认",
+      "待确认",
+      "无所谓",
+      "都行"
+    ],
+    "wordlists.fakeData": [
+      "示例业务记录",
+      "测试数据",
+      "演示数据",
+      "示例数据",
+      "示例用户",
+      "示例公司",
+      "张明",
+      "王芳",
+      "张三",
+      "李四",
+      "王五",
+      "赵六",
+      "李雷",
+      "韩梅梅",
+      "华西业务组",
+      "Lorem",
+      "lorem",
+      "XXX",
+      "xxx",
+      "TODO",
+      "待填写",
+      "占位符",
+      "待补充"
+    ]
+  },
+  "items": [
+    {
+      "key": "estimate.featureHours",
+      "group": "工时估算",
+      "label": "单条功能合计工时范围（小时）",
+      "type": "range",
+      "min": 0,
+      "max": 400,
+      "description": "五个岗位合计低于下限或高于上限都会被打回重估。"
+    },
+    {
+      "key": "growth.acceptanceMinCount",
+      "group": "资产成长",
+      "label": "每条候选资产最少验收标准条数",
+      "type": "int",
+      "min": 0,
+      "max": 10,
+      "description": "少于该条数打回重写。"
+    },
+    {
+      "key": "requirement.questions",
+      "group": "需求装配",
+      "label": "每轮澄清问题个数",
+      "type": "range",
+      "min": 1,
+      "max": 10,
+      "description": "澄清阶段每轮追问的问题数量范围。"
+    },
+    {
+      "key": "requirement.options",
+      "group": "需求装配",
+      "label": "每个问题的选项个数",
+      "type": "range",
+      "min": 1,
+      "max": 6,
+      "description": "每个澄清问题的候选选项数量范围。"
+    },
+    {
+      "key": "requirement.maxConsecutiveClarifyRounds",
+      "group": "需求装配",
+      "label": "最多连续追问轮数",
+      "type": "int",
+      "min": 0,
+      "max": 10,
+      "description": "超过该轮数仍在澄清会被打回，必须进入装配。"
+    },
+    {
+      "key": "requirement.optionTitleChars",
+      "group": "需求装配",
+      "label": "选项标题字数范围",
+      "type": "range",
+      "min": 1,
+      "max": 30,
+      "description": "澄清选项标题的字数范围。"
+    },
+    {
+      "key": "requirement.acceptanceCount",
+      "group": "需求装配",
+      "label": "共创功能验收标准条数",
+      "type": "range",
+      "min": 0,
+      "max": 10,
+      "description": "库外共创功能必须写的验收标准条数范围。"
+    },
+    {
+      "key": "document.acceptanceCellMaxChars",
+      "group": "需求文档",
+      "label": "「异常与验收」单元格字数上限",
+      "type": "int",
+      "min": 20,
+      "max": 2000,
+      "description": "第 4 章五列表最后一列的字数上限。"
+    },
+    {
+      "key": "document.paragraphMaxChars",
+      "group": "需求文档",
+      "label": "单段文字墙字数上限",
+      "type": "int",
+      "min": 20,
+      "max": 2000,
+      "description": "正文单个段落或要点超过该字数会被打回。"
+    },
+    {
+      "key": "document.bulletMaxSentences",
+      "group": "需求文档",
+      "label": "单条要点最多句数",
+      "type": "int",
+      "min": 1,
+      "max": 10,
+      "description": "每条要点按句号、问号、叹号计的句数上限。"
+    },
+    {
+      "key": "document.domainPoints",
+      "group": "需求文档",
+      "label": "业务域要点条数范围",
+      "type": "range",
+      "min": 0,
+      "max": 10,
+      "description": "每张业务域表下方「关键边界」「走查与待确认」各自的条数范围。"
+    },
+    {
+      "key": "closureReview.summaryMaxChars",
+      "group": "闭环审核",
+      "label": "审核总结字数上限",
+      "type": "int",
+      "min": 500,
+      "max": 50000,
+      "description": "summary 超过该字数被打回。"
+    },
+    {
+      "key": "closureReview.firstPassMaxIssues",
+      "group": "闭环审核",
+      "label": "初审最多问题条数",
+      "type": "int",
+      "min": 1,
+      "max": 50,
+      "description": "第一轮审核提出的问题条数上限。"
+    },
+    {
+      "key": "closureReview.suggestedAnswers",
+      "group": "闭环审核",
+      "label": "每个问题的建议答案条数",
+      "type": "range",
+      "min": 0,
+      "max": 4,
+      "description": "suggested_answers 的条数范围。"
+    },
+    {
+      "key": "closureReview.dimensions",
+      "group": "闭环审核",
+      "label": "审核维度白名单",
+      "type": "list",
+      "description": "issue.dimension 只能取这些值，每行一个。"
+    },
+    {
+      "key": "prototype.dataRegions",
+      "group": "原型生成",
+      "label": "每页语义锚点数量范围",
+      "type": "range",
+      "min": 1,
+      "max": 20,
+      "description": "每页 data-region 的个数范围。"
+    },
+    {
+      "key": "prototype.tableRows",
+      "group": "原型生成",
+      "label": "表格数据行数范围（仅提醒）",
+      "type": "range",
+      "min": 1,
+      "max": 50,
+      "description": "不在范围内只在工具结果里提醒，不打回。"
+    },
+    {
+      "key": "prototype.maxRowActions",
+      "group": "原型生成",
+      "label": "表格末列最多操作数（仅提醒）",
+      "type": "int",
+      "min": 0,
+      "max": 10,
+      "description": "末列操作超过该数量只提醒，不打回。"
+    },
+    {
+      "key": "prototype.pageConcurrency",
+      "group": "原型生成",
+      "label": "单任务并发生成页数",
+      "type": "int",
+      "min": 1,
+      "max": 8,
+      "description": "单个原型项目同时生成的最大页面数；多用户同时排队时系统会自动降流。"
+    },
+    {
+      "key": "prototype.maxConcurrentRuns",
+      "group": "原型生成",
+      "label": "全站同时运行原型任务数",
+      "type": "int",
+      "min": 1,
+      "max": 16,
+      "description": "允许同时执行原型生成的最大项目任务数，超出将进入有序排队。"
+    },
+    {
+      "key": "prototype.pageTimeoutSeconds",
+      "group": "原型生成",
+      "label": "单页生成超时（秒）",
+      "type": "int",
+      "min": 20,
+      "max": 300,
+      "description": "单个页面超过该秒数未完成将自动中止并触发重试或保留已完成页面。"
+    },
+    {
+      "key": "prototype.bridgeCallTimeoutSeconds",
+      "group": "原型生成",
+      "label": "桥接单次调用超时（秒）",
+      "type": "int",
+      "min": 5,
+      "max": 120,
+      "description": "主题样式、共用组件与单页 HTML 落盘桥接调用的等待上限，超时后自动重建进程。"
+    },
+    {
+      "key": "skills.injectMaxChars",
+      "group": "技能注入",
+      "label": "单个技能文档注入字数上限",
+      "type": "int",
+      "min": 500,
+      "max": 100000,
+      "description": "超过该字数会被截断并在提示词里标明。"
+    },
+    {
+      "key": "wordlists.currency",
+      "group": "禁用词表",
+      "label": "货币金额",
+      "type": "list",
+      "description": "需求装配功能名称、描述、验收标准里禁止出现的词，每行一个。「数字+元/万元/块钱」由程序另行识别。"
+    },
+    {
+      "key": "wordlists.jargon",
+      "group": "禁用词表",
+      "label": "技术黑话",
+      "type": "list",
+      "description": "需求装配、需求文档、闭环审核里禁止出现的技术词，每行一个。"
+    },
+    {
+      "key": "wordlists.vagueOptions",
+      "group": "禁用词表",
+      "label": "空泛澄清选项",
+      "type": "list",
+      "description": "澄清选项标题禁止整句等于这些说法，每行一个。"
+    },
+    {
+      "key": "wordlists.fakeData",
+      "group": "禁用词表",
+      "label": "万金油假数据",
+      "type": "list",
+      "description": "原型页面可见文字与属性里禁止出现的假数据说法，每行一个。"
+    }
+  ]
+}

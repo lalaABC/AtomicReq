@@ -1,0 +1,11 @@
+{
+  "$schema": "https://pi.dev/schemas/settings.schema.json",
+  "defaultProvider": "prototype",
+  "defaultModel": "deepseek-flash",
+  "defaultThinkingLevel": "high",
+  "defaultTools": [],
+  "cacheWarming": "off",
+  "terminal": {
+    "showImages": false
+  }
+}

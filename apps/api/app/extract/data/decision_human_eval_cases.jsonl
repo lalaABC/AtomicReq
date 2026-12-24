@@ -1,0 +1,40 @@
+{"id": "h01", "origin": "seed", "source_type": "seed", "source_file": "", "text": "支持手机号验证码登录和微信授权登录。", "context": "小程序 / 账号登录"}
+{"id": "h02", "origin": "seed", "source_type": "seed", "source_file": "", "text": "扫邀请码，手机号+验证码，设置密码，确认密码，完成注册并下载app", "context": "线下020 / 前端 / 注册登录 / 安卓"}
+{"id": "h03", "origin": "seed", "source_type": "seed", "source_file": "", "text": "注册时需设置并确认密码。", "context": "线下020 / 前端 / 注册登录 / 安卓"}
+{"id": "h04", "origin": "seed", "source_type": "seed", "source_file": "", "text": "已支付订单在未发货前，买家可发起全额退款。", "context": "电商 / 订单 / 售后 / 小程序"}
+{"id": "h05", "origin": "seed", "source_type": "seed", "source_file": "", "text": "退款金额原路退回，到账时间以支付渠道为准。", "context": "电商 / 订单 / 售后 / 小程序"}
+{"id": "h06", "origin": "seed", "source_type": "seed", "source_file": "", "text": "系统需支持不低于 500 并发用户，订单查询 P95 响应时间小于 2 秒。", "context": "订单系统 / 性能指标"}
+{"id": "h07", "origin": "seed", "source_type": "seed", "source_file": "", "text": "不支持货到付款。", "context": "支付方式"}
+{"id": "h08", "origin": "seed", "source_type": "seed", "source_file": "", "text": "支持 Excel 批量导入商品，单次最多 5000 条。", "context": "商品管理 / PC后台"}
+{"id": "h09", "origin": "seed", "source_type": "seed", "source_file": "", "text": "后台管理员可导出订单报表，导出格式为 Excel。", "context": "订单管理 / PC后台"}
+{"id": "h10", "origin": "seed", "source_type": "seed", "source_file": "", "text": "会员积分按实付金额 1:1 发放，退款时扣回。", "context": "会员 / 积分"}
+{"id": "h11", "origin": "seed", "source_type": "seed", "source_file": "", "text": "UI界面设计", "context": "项目报价 / 策划与设计"}
+{"id": "h12", "origin": "seed", "source_type": "seed", "source_file": "", "text": "项目流程：梳理精准需求 → 签订合同 → 项目启动 → UE设计 → UI设计 → 封闭开发 → 内部测试", "context": "项目报价"}
+{"id": "h13", "origin": "seed", "source_type": "seed", "source_file": "", "text": "程序工时45+摄像头对接5，合计50", "context": "文件名报价"}
+{"id": "h14", "origin": "seed", "source_type": "seed", "source_file": "", "text": "公司地址：郑州市管城区绿都广场B座1209-1214室", "context": "报价单页脚"}
+{"id": "h15", "origin": "seed", "source_type": "seed", "source_file": "", "text": "订单管理", "context": "功能清单 / 一级模块"}
+{"id": "h16", "origin": "seed", "source_type": "seed", "source_file": "", "text": "登录页需展示用户协议和隐私政策，未勾选不可登录。", "context": "小程序 / 登录"}
+{"id": "h17", "origin": "seed", "source_type": "seed", "source_file": "", "text": "商品列表支持分页，每页 20 条。", "context": "商品 / 小程序"}
+{"id": "h18", "origin": "seed", "source_type": "seed", "source_file": "", "text": "员工提交报销单后，系统按金额自动匹配审批人。", "context": "OA / PC后台"}
+{"id": "h19", "origin": "seed", "source_type": "seed", "source_file": "", "text": "类似微信的聊天功能，具体再沟通。", "context": "需求备注"}
+{"id": "h20", "origin": "seed", "source_type": "seed", "source_file": "", "text": "线下门店断网时仍可开单，恢复网络后自动同步。", "context": "门店 APP"}
+{"origin": "corpus", "id": "r01", "source_type": "xmind", "source_file": "项目报价/线下020服务.xmind", "text": "通过分类可找到商家", "context": "画布 1 / 线下020服务 / 前端 / 商家 / 商家列表"}
+{"origin": "corpus", "id": "r02", "source_type": "xmind", "source_file": "项目报价/线下020服务.xmind", "text": "微信支付/支付宝支付", "context": "画布 1 / 线下020服务 / 前端 / 商家 / 产品列表 / 产品详情 / 立即购买"}
+{"origin": "corpus", "id": "r03", "source_type": "xmind", "source_file": "项目报价/线下020服务.xmind", "text": "提现时需要验证提现密码", "context": "画布 1 / 线下020服务 / 前端 / 我的 / 我的钱包 / 余额"}
+{"origin": "corpus", "id": "r04", "source_type": "xmind", "source_file": "项目报价/线下020服务.xmind", "text": "关系树查看（默认显示二级，剩下的先叠加，需要查看时可以点击查看，可以更改用户的上下级关系）", "context": "画布 1 / 线下020服务 / pc端总后台 / 用户管理"}
+{"origin": "corpus", "id": "r05", "source_type": "xmind", "source_file": "项目报价/线下020服务.xmind", "text": "平台所有申请退款的订单 时间设置 平台设置时间 用户发起退款 一定时长内商家没有处理 自动退款", "context": "画布 1 / 线下020服务 / pc端总后台 / 订单管理 / 到店核销订单"}
+{"origin": "corpus", "id": "r06", "source_type": "xmind", "source_file": "项目报价/线下020服务.xmind", "text": "特殊行业需要特殊资质可选填", "context": "画布 1 / 线下020服务 / 前端 / 我的 / 申请成为商家"}
+{"origin": "corpus", "id": "r07", "source_type": "docx", "source_file": "项目报价/功能清单(1).docx", "text": "拟办人提出拟办意见提交给上级领导阅批。", "context": "公文管理 / 拟办处理 / 表格第 12 行"}
+{"origin": "corpus", "id": "r08", "source_type": "docx", "source_file": "项目报价/功能清单(1).docx", "text": "发布通知，可以是公告、通知等。", "context": "公告通知 / 通知管理 / 表格第 78 行"}
+{"origin": "corpus", "id": "r09", "source_type": "docx", "source_file": "项目报价/功能清单(1).docx", "text": "管理会议信息、通知审核人等。", "context": "行政管理 / 会议管理 / 表格第 89 行"}
+{"origin": "corpus", "id": "r10", "source_type": "xlsx", "source_file": "项目报价/社区家政服务平台.xlsx", "text": "项目流程：梳理精准需求 → 签订合同 → 项目启动 → UE设计 → UI设计 → 封闭开发 → 内部测试 → 外部测试 → 验收 → 上线", "context": "Sheet1 第 2 行"}
+{"origin": "corpus", "id": "r11", "source_type": "xlsx", "source_file": "项目报价/社区家政服务平台.xlsx", "text": "轮播图：3-5张轮播图，后台可以跳转链接", "context": "首页 / 轮播图 / Sheet1 第 18 行"}
+{"origin": "corpus", "id": "r12", "source_type": "xlsx", "source_file": "项目报价/社区家政服务平台.xlsx", "text": "用户登录：首次登陆人脸识别，对接三方接口", "context": "用户登录 / Sheet1 第 42 行"}
+{"origin": "corpus", "id": "r13", "source_type": "xlsx", "source_file": "项目报价/社区家政服务平台.xlsx", "text": "待接单：管理后台或者用户前端直接指定的订单，师傅可接单/拒绝接单", "context": "订单 / 待接单 / Sheet1 第 50 行"}
+{"origin": "corpus", "id": "r14", "source_type": "xlsx", "source_file": "项目报价/社区家政服务平台.xlsx", "text": "服务人员列表：可看到自己店铺服务人员，头像，用户名，手机号，余额，是否实名，查看订单", "context": "服务管理 / 服务人员列表 / Sheet1 第 66 行"}
+{"origin": "corpus", "id": "r15", "source_type": "xlsx", "source_file": "项目报价/系统功能要求及性能指标.xlsx", "text": "支持微信公众号商城", "context": "平台端 / 基础商城 / 多端应用 / 微信公众号 / 第 2 行"}
+{"origin": "corpus", "id": "r16", "source_type": "xlsx", "source_file": "项目报价/系统功能要求及性能指标.xlsx", "text": "商品可设置单规格/多规格，每个规格有单独的库存、价格、成本价等", "context": "平台端 / 商品规格 / 第 23 行"}
+{"origin": "corpus", "id": "r17", "source_type": "xlsx", "source_file": "项目报价/系统功能要求及性能指标.xlsx", "text": "对接快递查询接口，可实时查询快递信息", "context": "平台端 / 快递发货 / 第 44 行"}
+{"origin": "corpus", "id": "r18", "source_type": "xlsx", "source_file": "项目报价/系统功能要求及性能指标.xlsx", "text": "可搜索平台的所有用户", "context": "门店端 / 用户 / 用户信息 / 用户搜索 / 第 33 行"}
+{"origin": "corpus", "id": "r19", "source_type": "xlsx", "source_file": "项目报价/系统功能要求及性能指标.xlsx", "text": "可查看营业趋势、订单来源、订单类型以及订单金额、订单量、退款金额退款量", "context": "供应商 / 订单统计 / 第 4 行"}
+{"origin": "corpus", "id": "r20", "source_type": "pdf", "source_file": "项目报价/酒商城(1).pdf", "text": "账号列表：账号，密码，姓名，手机号，角色名称，添加时间，状态，操作（修改，封号，解封）", "context": "第 1 页 / 块 289"}

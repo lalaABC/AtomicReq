@@ -1,0 +1,74 @@
+name: 静态检查
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    name: 后端（ruff / pyright）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安装 uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: 安装依赖
+        run: uv sync --frozen
+      - name: 规范与格式
+        run: |
+          uv run ruff check apps/api
+          uv run ruff format --check apps/api
+      - name: 类型检查
+        run: uv run pyright
+
+  web:
+    name: 前端与智能体（biome / tsc / 界面规范）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: 安装依赖
+        run: |
+          npm ci --ignore-scripts
+          npm ci --prefix apps/web-next
+          npm ci --prefix apps/agents
+      - name: 格式与规范
+        run: npx --no-install biome check apps/web-next apps/agents
+      - name: 前端类型检查
+        working-directory: apps/web-next
+        run: npx tsc -p tsconfig.app.json --noEmit
+      - name: 界面规范
+        working-directory: apps/web-next
+        run: npm run lint:ui
+      - name: 智能体语法检查
+        working-directory: apps/agents
+        run: npx tsc --noEmit
+
+  rules:
+    name: 仓库规则（行数 / 密钥 / 语义规则）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 行数护栏
+        run: git ls-files -z -- apps/api apps/web-next/src apps/agents | xargs -0 python3 scripts/check_file_size.py
+      - name: 密钥扫描
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz -C /usr/local/bin gitleaks
+          gitleaks detect --source . --no-banner
+      - name: 语义规则
+        run: |
+          pip install semgrep==1.188.0
+          semgrep scan --config .semgrep/rules --error
