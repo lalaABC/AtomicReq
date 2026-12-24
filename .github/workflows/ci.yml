@@ -50,7 +50,7 @@ jobs:
         run: npm run lint:ui
       - name: Agents type check
         working-directory: apps/agents
-        run: npx tsc --noEmit
+        run: ../web-next/node_modules/.bin/tsc --noEmit
 
   rules:
     name: Repo Guards (file size / gitleaks / semgrep)

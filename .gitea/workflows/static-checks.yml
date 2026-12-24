@@ -50,7 +50,7 @@ jobs:
         run: npm run lint:ui
       - name: 智能体语法检查
         working-directory: apps/agents
-        run: npx tsc --noEmit
+        run: ../web-next/node_modules/.bin/tsc --noEmit
 
   rules:
     name: 仓库规则（行数 / 密钥 / 语义规则）
