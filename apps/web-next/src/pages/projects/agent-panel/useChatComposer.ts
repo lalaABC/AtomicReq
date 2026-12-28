@@ -109,7 +109,7 @@ export function useChatComposer({
   runsQuery: AssemblyRuns['runsQuery']
 }): ChatComposerState {
   const queryClient = useQueryClient()
-  const startedBrief = useRef(false)
+  const startedBriefProjectId = useRef<string | null>(null)
   const [submitTick, setSubmitTick] = useState(0)
   const [text, setText] = useState(
     () =>
@@ -308,17 +308,16 @@ export function useChatComposer({
   const sendInitialBrief = useEffectEvent((message: string) => {
     void submit(message, `brief:${project.id}`)
   })
-  // biome-ignore lint/correctness/useExhaustiveDependencies: project.id 是切换项目后重试发简报的故意触发器，卫语句本身不读它，删掉会改变副作用时机
   useEffect(() => {
     if (
       !project.initial_brief ||
       project.revision_locked ||
       !runsQuery.isSuccess ||
       runsQuery.data?.length ||
-      startedBrief.current
+      startedBriefProjectId.current === project.id
     )
       return
-    startedBrief.current = true
+    startedBriefProjectId.current = project.id
     sendInitialBrief(project.initial_brief)
   }, [
     project.id,
