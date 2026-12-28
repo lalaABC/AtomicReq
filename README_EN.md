@@ -207,6 +207,14 @@ semgrep scan --config .semgrep/rules --error
 
 Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before submitting a pull request.
 
+## Contributors
+
+Thanks to everyone who has contributed to AtomicReq.
+
+<a href="https://github.com/lalaABC/AtomicReq/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=lalaABC/AtomicReq" alt="Contributors" />
+</a>
+
 ## License
 
 Released under the [MIT License](LICENSE).

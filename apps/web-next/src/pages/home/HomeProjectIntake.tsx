@@ -1,7 +1,7 @@
 import { VStack } from '@astryxdesign/core'
 import { Banner } from '@astryxdesign/core/Banner'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { createProject } from '../../api/client'
 import { navigate, projectHref } from '../../shell/router'
 import { TERMINALS } from '../projects/createProjectModel'
@@ -23,37 +23,35 @@ export function HomeProjectIntake() {
   const [brief, setBrief] = useState('')
   const [files, setFiles] = useState<IntakeFile[]>([])
 
-  const fileChunks = useMemo(
-    () =>
-      files
-        .map((file) => `【导入文件：${file.name}】\n${file.content}`)
-        .join('\n\n'),
-    [files],
-  )
-  const rawBrief = [brief.trim(), fileChunks].filter(Boolean).join('\n\n')
-  const parsed = useMemo(() => parseBriefLocally(rawBrief), [rawBrief])
-
-  const parsedEndpoints = useMemo(() => {
-    if (parsed.endpoints.length > 0) {
-      return TERMINALS.filter((terminal) => parsed.endpoints.includes(terminal))
-    }
-    return []
-  }, [parsed.endpoints])
-  const parsedTech = splitTechStack(parsed.techStack)
-  const techStack = [
-    parsedTech.backend,
-    parsedTech.client,
-    parsedTech.admin,
-  ].filter(Boolean)
-  const resolvedIndustry = parsed.industry ?? ''
-  const resolvedName =
-    parsed.name ||
-    brief.trim().slice(0, 40) ||
-    files[0]?.name.replace(/\.[^.]+$/, '') ||
-    '未命名项目'
-
   const createMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (submittedText: string) => {
+      const text = submittedText.trim()
+      const fileChunks = files
+        .map((file) => `【导入文件：${file.name}】\n${file.content}`)
+        .join('\n\n')
+      const rawBrief = [text, fileChunks].filter(Boolean).join('\n\n')
+      if (!rawBrief) {
+        throw new Error('请输入项目需求或上传需求文件')
+      }
+
+      const parsed = parseBriefLocally(rawBrief)
+      const parsedEndpoints =
+        parsed.endpoints.length > 0
+          ? TERMINALS.filter((terminal) => parsed.endpoints.includes(terminal))
+          : []
+      const parsedTech = splitTechStack(parsed.techStack)
+      const techStack = [
+        parsedTech.backend,
+        parsedTech.client,
+        parsedTech.admin,
+      ].filter(Boolean)
+      const resolvedIndustry = parsed.industry ?? ''
+      const resolvedName =
+        parsed.name ||
+        text.slice(0, 40) ||
+        files[0]?.name.replace(/\.[^.]+$/, '') ||
+        '未命名项目'
+
       const code = defaultProjectCode()
       const structuredBrief = composeIntakeBrief({
         customerName: parsed.customer ?? '',
@@ -83,6 +81,10 @@ export function HomeProjectIntake() {
       setFiles([])
       navigate(projectHref(id, 'scope'))
     },
+    onError: (_error, submittedText) => {
+      // ChatComposer 提交后会立即清空输入框，建档失败时把原话恢复出来避免丢失
+      if (submittedText.trim()) setBrief(submittedText)
+    },
   })
 
   return (
@@ -90,8 +92,14 @@ export function HomeProjectIntake() {
       <IntakeComposer
         value={brief}
         onChange={setBrief}
-        onSubmit={() => {
-          if (rawBrief && !createMutation.isPending) createMutation.mutate()
+        onSubmit={(submittedText) => {
+          const effectiveText = submittedText.trim() || brief.trim()
+          if (
+            (effectiveText || files.length > 0) &&
+            !createMutation.isPending
+          ) {
+            createMutation.mutate(effectiveText)
+          }
         }}
         files={files}
         onFilesChange={setFiles}

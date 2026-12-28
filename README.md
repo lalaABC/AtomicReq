@@ -212,6 +212,16 @@ semgrep scan --config .semgrep/rules --error
 
 ---
 
+## 贡献者
+
+感谢每一位为 AtomicReq 做出贡献的开发者。
+
+<a href="https://github.com/lalaABC/AtomicReq/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=lalaABC/AtomicReq" alt="贡献者列表" />
+</a>
+
+---
+
 ## 开源协议
 
 本项目基于 [MIT License](LICENSE) 开源。
