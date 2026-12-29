@@ -14,6 +14,7 @@ import { ScrollableArea } from '@astryxdesign/core/ScrollableArea'
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import type { ProjectDetail } from '../../api/client'
+import { IPhoneFrame } from './IPhoneFrame'
 import {
   type MobilePageSpecTarget,
   resolvePageRequirements,
@@ -43,30 +44,6 @@ const gridStyles = stylex.create({
   },
   cardActive: {
     borderColor: colorVars['--color-accent'],
-  },
-  phoneBezel: {
-    width: `${SCREEN_W + 12}px`,
-    height: `${SCREEN_H + 12}px`,
-    flexShrink: 0,
-    alignSelf: 'center',
-    backgroundColor: colorVars['--color-text-primary'],
-    borderRadius: '24px',
-    borderWidth: '6px',
-    borderStyle: 'solid',
-    borderColor: colorVars['--color-text-primary'],
-    overflow: 'hidden',
-    position: 'relative',
-    isolation: 'isolate',
-    transform: 'translateZ(0)',
-  },
-  phoneViewport: {
-    width: `${SCREEN_W}px`,
-    height: `${SCREEN_H}px`,
-    flexShrink: 0,
-    borderRadius: '18px',
-    overflow: 'hidden',
-    backgroundColor: colorVars['--color-background-card'],
-    position: 'relative',
   },
   scaledIframe: {
     // 绝对定位脱离 flex-shrink 压缩，保证先以 375×766 完整渲染（TabBar 稳贴底部），再等比缩放到 240×490
@@ -198,16 +175,14 @@ export function MobilePrototypeGridView({
                     )}
                   </HStack>
 
-                  <VStack gap={0} xstyle={gridStyles.phoneBezel}>
-                    <VStack gap={0} xstyle={gridStyles.phoneViewport}>
-                      <iframe
-                        title={`${page.id} ${page.title}`}
-                        src={src}
-                        loading="lazy"
-                        {...stylex.props(gridStyles.scaledIframe)}
-                      />
-                    </VStack>
-                  </VStack>
+                  <IPhoneFrame size="grid" width={SCREEN_W} height={SCREEN_H}>
+                    <iframe
+                      title={`${page.id} ${page.title}`}
+                      src={src}
+                      loading="lazy"
+                      {...stylex.props(gridStyles.scaledIframe)}
+                    />
+                  </IPhoneFrame>
 
                   <Text type="body" weight="semibold" maxLines={1}>
                     {page.title}

@@ -18,6 +18,7 @@ import {
   Squares2X2Icon,
 } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
+import { IPhoneFrame } from './IPhoneFrame'
 import { MobilePageSpecPanel } from './MobilePageSpecPanel'
 import { MobilePrototypeGridView } from './MobilePrototypeGridView'
 import { protoStyles } from './projectPrototypeStyles'
@@ -121,24 +122,15 @@ export function PrototypeDemoView({
             ) : (
               <HStack gap={0} xstyle={protoStyles.demoSplitBody}>
                 <VStack gap={0} xstyle={protoStyles.demoPhoneStage}>
-                  <VStack
-                    gap={0}
-                    xstyle={[
-                      protoStyles.canvasFrameWrap,
-                      protoStyles.canvasFrameWrapMobile,
-                    ]}
-                  >
+                  <IPhoneFrame>
                     <iframe
                       ref={stageIframeRef}
                       title="项目原型预览"
                       key={frameEpoch}
                       src={frameSrc}
-                      {...stylex.props(
-                        protoStyles.canvasIframe,
-                        protoStyles.canvasIframeMobile,
-                      )}
+                      {...stylex.props(protoStyles.canvasIframe)}
                     />
-                  </VStack>
+                  </IPhoneFrame>
                 </VStack>
                 <MobilePageSpecPanel
                   project={project}

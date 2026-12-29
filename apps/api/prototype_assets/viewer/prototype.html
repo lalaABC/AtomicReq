@@ -347,12 +347,8 @@
             previewIframe.className = 'w-full h-full border-0 bg-white';
             fitPhoneStage();
           }
-          if (page.navHidden) {
-            mobileShellReady = false;
-            previewIframe.setAttribute('sandbox', 'allow-scripts allow-forms');
-            previewIframe.src = withRunQuery(withAnnotateQuery(page.path));
-          } else if (mobileShellReady && previewIframe.contentWindow) {
-            // 同在移动端壳内切页：直接消息转发，不销毁重建手机壳，消除闪烁
+          if (mobileShellReady && previewIframe.contentWindow) {
+            // 同在移动端壳内切页（含 navHidden 的登录/注册页）：直接消息转发，保留状态栏并消除闪烁
             previewIframe.contentWindow.postMessage(
               { source: 'proto-shell-host', type: 'navigate', pageId: page.id },
               '*'
