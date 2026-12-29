@@ -70,6 +70,7 @@
       var ctx = window.__PROTO_CTX__ || {};
       var embedMode = Boolean(ctx.embed);
       var annotateEnabled = Boolean(ctx.annotate) || /[?&]annotate=1\b/.test(window.location.search);
+      var wireframeEnabled = /[?&]wireframe=1\b/.test(window.location.search);
       var runId = String(ctx.runId || '');
       var config = window.prototypeConfig;
       var project = config.project || {};
@@ -116,6 +117,22 @@
         if (!runId || !rawUrl) return rawUrl;
         if (/[?&]run_id=/.test(rawUrl)) return rawUrl;
         return rawUrl + (rawUrl.indexOf('?') >= 0 ? '&' : '?') + 'run_id=' + encodeURIComponent(runId);
+      }
+
+      function withWireframeQuery(rawUrl) {
+        if (!wireframeEnabled || !rawUrl) return rawUrl;
+        if (/[?&]wireframe=1\b/.test(rawUrl)) return rawUrl;
+        return rawUrl + (rawUrl.indexOf('?') >= 0 ? '&' : '?') + 'wireframe=1';
+      }
+
+      function sendWireframeToFrame(frame) {
+        if (!frame || !frame.contentWindow) return;
+        var isShellFrame = frame === previewIframe || (frame.id === 'adminFrame' && adminShellReady);
+        if (isShellFrame) {
+          frame.contentWindow.postMessage({ source: 'proto-shell-host', type: 'wireframe', enabled: wireframeEnabled }, '*');
+        } else {
+          frame.contentWindow.postMessage({ source: 'proto-shell', type: 'wireframe-sync', enabled: wireframeEnabled }, '*');
+        }
       }
 
       function withCacheBust(rawUrl) {
@@ -270,11 +287,14 @@
         if (activeLi) activeLi.classList.add('bg-blue-50', 'text-blue-600', 'font-medium');
       }
 
-      // 内层画布加载完成时补发一次打点状态，避免开关消息落在加载窗口期丢失
+      // 内层画布加载完成时补发一次打点与线框状态，避免开关消息落在加载窗口期丢失
       function resendAnnotateOnLoad(frame) {
         frame.addEventListener('load', function () {
-          if (!annotateEnabled || activeFrame !== frame || !frame.contentWindow) return;
-          frame.contentWindow.postMessage({ source: 'proto-annotate-host', type: 'enable' }, '*');
+          if (activeFrame !== frame || !frame.contentWindow) return;
+          if (annotateEnabled) {
+            frame.contentWindow.postMessage({ source: 'proto-annotate-host', type: 'enable' }, '*');
+          }
+          sendWireframeToFrame(frame);
         });
       }
       resendAnnotateOnLoad(previewIframe);
@@ -312,10 +332,10 @@
             );
           } else {
             adminFrame.removeAttribute('sandbox');
-            adminFrame.src = withRunQuery(withAnnotateQuery(
+            adminFrame.src = withWireframeQuery(withRunQuery(withAnnotateQuery(
               '/prototype-admin/' + encodeURIComponent(ctx.pid || '') +
               '?page=' + encodeURIComponent(page.id)
-            ));
+            )));
             adminShellReady = true;
           }
           activeFrame = adminFrame;
@@ -355,10 +375,10 @@
             );
           } else {
             previewIframe.removeAttribute('sandbox');
-            previewIframe.src = withRunQuery(withAnnotateQuery(
+            previewIframe.src = withWireframeQuery(withRunQuery(withAnnotateQuery(
               '/prototype-mobile/' + encodeURIComponent(ctx.pid || '') +
               '?page=' + encodeURIComponent(page.id)
-            ));
+            )));
             mobileShellReady = true;
           }
           activeFrame = previewIframe;
@@ -385,6 +405,11 @@
           if (activeFrame && event.source === activeFrame.contentWindow) {
             try { window.parent.postMessage(data, '*'); } catch (e) { /* 跨沙箱转发失败静默跳过 */ }
           }
+          return;
+        }
+        if (data.source === 'proto-shell-host' && data.type === 'wireframe') {
+          wireframeEnabled = Boolean(data.enabled);
+          sendWireframeToFrame(activeFrame);
           return;
         }
         if (data.source === 'proto-shell-host' && data.type === 'navigate' && data.pageId) {

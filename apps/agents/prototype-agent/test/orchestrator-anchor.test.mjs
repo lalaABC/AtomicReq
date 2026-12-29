@@ -42,6 +42,24 @@ test('splitAnchorAndRest 兼容空数组、单端单页与显式 channel 对象'
   )
 })
 
+test('splitAnchorAndRest 跳过 navHidden 或登录注册页，选首个主业务页作为锚点', () => {
+  const res = splitAnchorAndRest([
+    { id: 'M00', channel: 'mobile', navHidden: true, title: '登录注册' },
+    { id: 'M01', channel: 'mobile', title: '首页' },
+    { id: 'M02', channel: 'mobile', title: '订单列表' },
+    { id: 'A00', channel: 'admin', title: '管理员登录' },
+    { id: 'A01', channel: 'admin', title: '工作台' },
+  ])
+  assert.deepEqual(
+    res.anchors.map((x) => x.id),
+    ['M01', 'A01'],
+  )
+  assert.deepEqual(
+    res.rest.map((x) => x.id),
+    ['M00', 'M02', 'A00'],
+  )
+})
+
 test('extractAnchorSkeleton 移除脚本与样式、tbody 仅保留首行并折叠空白与截断 2400 字', () => {
   const html = `
     <!DOCTYPE html>

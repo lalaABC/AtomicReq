@@ -80,6 +80,8 @@ export function PrototypeChrome({
     setFrameEpoch,
     annotateMode,
     setAnnotateMode,
+    wireframeMode,
+    setWireframeMode,
     mobileSpecOpen,
     setMobileSpecOpen,
   } = stage
@@ -179,6 +181,18 @@ export function PrototypeChrome({
                     icon={<Icon icon={ChatBubbleLeftRightIcon} size="sm" />}
                     isDisabled={project.revision_locked}
                   />
+                </SegmentedControl>
+              )}
+
+              {frameSrc && (
+                <SegmentedControl
+                  label="显示风格"
+                  size="sm"
+                  value={wireframeMode ? 'wireframe' : 'hifi'}
+                  onChange={(val) => setWireframeMode(val === 'wireframe')}
+                >
+                  <SegmentedControlItem value="hifi" label="高保真" />
+                  <SegmentedControlItem value="wireframe" label="线框" />
                 </SegmentedControl>
               )}
 

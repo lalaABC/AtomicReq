@@ -241,7 +241,10 @@ def build_compact_context(session: Session, project_id: str, tenant_id: str) -> 
     return {
         "schema": pkg.get("schema") or SCHEMA,
         "industry": (project.industry if project else None) or "",
-        "modules": [m.get("name") for m in (pkg.get("modules") or [])[:20] if m.get("name")],
+        "endpoints": [str(x).strip() for x in (project.endpoints or []) if str(x).strip()]
+        if project
+        else [],
+        "modules": [m.get("name") for m in (pkg.get("modules") or [])[:30] if m.get("name")],
         "requirements": [
             {
                 "name": r.get("name"),
@@ -253,14 +256,19 @@ def build_compact_context(session: Session, project_id: str, tenant_id: str) -> 
                 "states": (r.get("states") or [])[:8],
                 "rules": (r.get("rules") or [])[:4],
             }
-            for r in (pkg.get("requirements") or [])[:40]
+            for r in (pkg.get("requirements") or [])[:80]
         ],
         "rules": [
             {"code": r.get("code"), "name": r.get("name"), "params": r.get("params")}
-            for r in (pkg.get("rules") or [])[:12]
+            for r in (pkg.get("rules") or [])[:30]
         ],
         "processes": [
             {"code": p.get("code"), "name": p.get("name")}
-            for p in (pkg.get("processes") or [])[:12]
+            for p in (pkg.get("processes") or [])[:20]
+        ],
+        "documents": [
+            {"name": d.get("name"), "kind": d.get("kind")}
+            for d in (pkg.get("documents") or [])[:10]
+            if isinstance(d, dict) and d.get("name")
         ],
     }

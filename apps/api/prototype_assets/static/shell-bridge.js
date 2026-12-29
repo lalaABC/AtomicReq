@@ -18,6 +18,22 @@
     "--proto-dk-card:#1e293b}" +
     "html[data-theme='dark'] body{background:transparent;color:inherit}";
 
+  var WIREFRAME_STYLE_TEXT =
+    "html[data-wireframe='1']{filter:grayscale(1)!important;color-scheme:light!important;}" +
+    "html[data-wireframe='1'] *{background-image:none!important;box-shadow:none!important;text-shadow:none!important;}" +
+    "html[data-wireframe='1'] body{background:#f5f5f5!important;color:#262626!important;}" +
+    "html[data-wireframe='1'] .card,html[data-wireframe='1'] [class*='card'],html[data-wireframe='1'] [class*='panel']," +
+    "html[data-wireframe='1'] [class*='modal'],html[data-wireframe='1'] [class*='sheet'],html[data-wireframe='1'] [class*='drawer']{" +
+    "border-color:#e5e5e5!important;}" +
+    "html[data-wireframe='1'] button,html[data-wireframe='1'] [role='button']," +
+    "html[data-wireframe='1'] input,html[data-wireframe='1'] select,html[data-wireframe='1'] textarea{" +
+    "border-color:#d4d4d4!important;}" +
+    "html[data-wireframe='1'] img,html[data-wireframe='1'] video,html[data-wireframe='1'] picture{" +
+    "opacity:0.72!important;background-color:#e5e5e5!important;}" +
+    "html[data-wireframe='1'] [class*='mask'],html[data-wireframe='1'] [class*='backdrop'],html[data-wireframe='1'] [class*='overlay']{" +
+    "background-color:rgba(0,0,0,0.28)!important;}" +
+    "html[data-wireframe='1'] ::placeholder{color:#a3a3a3!important;}";
+
   var BASE_SAFEGUARD_CSS =
     /* 防止未展开的底部弹层（transform:translateY(100%)）向上溢出 box-shadow 形成黑灰渐变遮挡 */
     ".sheet:not(.show):not(.open):not(.active)," +
@@ -248,9 +264,26 @@
     else revertDarkFallback();
   }
 
+  function applyWireframeSync(enabled) {
+    var root = document.documentElement;
+    var existing = document.getElementById("proto-wireframe-style");
+    if (enabled) {
+      root.setAttribute("data-wireframe", "1");
+      ensureStyleEl("proto-wireframe-style", WIREFRAME_STYLE_TEXT);
+    } else {
+      root.removeAttribute("data-wireframe");
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+    }
+  }
+
   window.addEventListener("message", function (event) {
     var data = event.data || {};
-    if (data.source !== "proto-shell" || data.type !== "theme-sync") return;
+    if (data.source !== "proto-shell") return;
+    if (data.type === "wireframe-sync") {
+      applyWireframeSync(Boolean(data.enabled));
+      return;
+    }
+    if (data.type !== "theme-sync") return;
     ensureStyleEl("proto-shell-bridge-style", FALLBACK_STYLE_TEXT);
     applyThemeSync(data);
   });

@@ -74,16 +74,36 @@ def _format_package_context(pkg_ctx: dict[str, Any] | None) -> str:
     lines: list[str] = []
     if industry := str(pkg_ctx.get("industry") or "").strip():
         lines.append(f"所属行业：{industry}")
+    if endpoints := [str(e).strip() for e in (pkg_ctx.get("endpoints") or []) if str(e).strip()]:
+        lines.append(f"已选终端：{'、'.join(endpoints)}")
     if modules := pkg_ctx.get("modules") or []:
-        lines.append(f"业务模块：{'、'.join(str(m) for m in modules[:15])}")
-    if reqs := [r for r in (pkg_ctx.get("requirements") or [])[:25] if isinstance(r, dict)]:
-        lines.append("已纳入项目需求明细（供填充真实行业术语、字段、操作与状态）：")
+        lines.append(f"业务模块：{'、'.join(str(m) for m in modules[:30])}")
+    if reqs := [r for r in (pkg_ctx.get("requirements") or [])[:80] if isinstance(r, dict)]:
+        lines.append("已纳入项目需求明细（供规划页面与填充真实行业术语、字段、操作与状态）：")
         lines.extend(_format_req_item(r) for r in reqs)
-    if rules_text := _format_named_list(pkg_ctx.get("rules") or []):
+    if rules_text := _format_named_list(pkg_ctx.get("rules") or [], limit=20):
         lines.append(f"挂载业务规则（RL）：{rules_text}")
-    if proc_text := _format_named_list(pkg_ctx.get("processes") or []):
+    if proc_text := _format_named_list(pkg_ctx.get("processes") or [], limit=20):
         lines.append(f"挂载业务流程（FL）：{proc_text}")
+    if docs := [
+        str(d.get("name") or "").strip()
+        for d in (pkg_ctx.get("documents") or [])[:10]
+        if isinstance(d, dict) and d.get("name")
+    ]:
+        lines.append(f"关联需求文档：{'、'.join(docs)}")
     return "\n".join(lines)
+
+
+def _plan_instruction(prototype: Prototype, run: PrototypeRun) -> str:
+    """为只读规划模式自动注入项目需求与完整结构化资产上下文，减少多余查库回合。"""
+    project_brief = str(run.plan.get("prompt") or "").strip()
+    pkg_text = _format_package_context(run.plan.get("packageContext"))
+    sections = [f"项目名称：{prototype.name}"]
+    if project_brief:
+        sections.append(f"需求说明：\n{project_brief}")
+    if pkg_text:
+        sections.append(f"项目结构化资产上下文：\n{pkg_text}")
+    return "\n\n".join(sections)
 
 
 def _generate_instruction(prototype: Prototype, run: PrototypeRun) -> str:
@@ -131,7 +151,7 @@ def build_agent_argv(
             "--plan",
             "--thinking",
             ai_config_service.agent_thinking_level("prototype-agent", "medium"),
-            str(run.plan.get("prompt") or ""),
+            _plan_instruction(prototype, run),
         ]
     if run.mode == "spec":
         return [

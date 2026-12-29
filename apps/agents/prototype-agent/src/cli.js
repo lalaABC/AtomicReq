@@ -28,9 +28,12 @@ applyProjectConfig()
 const { createPrototypeSession, attachConsoleTrace, runFailure, listSkills } =
   await import('./session.js')
 const { createBridgeTools, callBridge } = await import('./tools.js')
-const { runConcurrentGeneration, skillForPageId } = await import(
-  './orchestrator.js'
-)
+const {
+  buildMemoryGuardSection,
+  readProjectMemories,
+  runConcurrentGeneration,
+  skillForPageId,
+} = await import('./orchestrator.js')
 
 const USAGE = `用法：
   node apps/agents/prototype-agent/src/cli.js [选项] "需求描述"
@@ -239,8 +242,18 @@ async function runSingleSession(options, userMessage) {
 
   if (!options.quiet) attachConsoleTrace(session)
 
+  // 规划模式自动注入项目范围红线与既定决策，避免模型漏调 read_project_memories
+  let finalMessage = userMessage
+  if (options.plan) {
+    const memoryCatalog = await readProjectMemories(options)
+    const memoryGuard = buildMemoryGuardSection(memoryCatalog)
+    if (memoryGuard) {
+      finalMessage = `${memoryGuard}\n${userMessage}`
+    }
+  }
+
   try {
-    await session.prompt(userMessage)
+    await session.prompt(finalMessage)
     const failure = runFailure(session)
     if (failure) {
       console.error(`\n[error] ${failure}`)
