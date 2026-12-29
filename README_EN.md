@@ -18,6 +18,18 @@ Turn raw software requirements into structured atomic specifications, mind maps,
 
 ---
 
+## Product Showcase
+
+| Product Overview | AI Requirement Assembly & Scope Matrix |
+| :---: | :---: |
+| [![Product Overview](assets/showcase/01-product-overview.png)](assets/showcase/01-product-overview.png)<br/>Unified project workspace with multi-tenant isolation | [![AI Requirement Assembly & Scope Matrix](assets/showcase/02-ai-assembly-scope.png)](assets/showcase/02-ai-assembly-scope.png)<br/>Guided AI clarification, spreadsheet-style scope editing & 5-role effort estimation |
+| **Live Mind Map & Dual-Audience Specs** | **Multi-End Interactive Prototypes** |
+| [![Live Mind Map & Dual-Audience Specs](assets/showcase/03-mindmap-and-doc.png)](assets/showcase/03-mindmap-and-doc.png)<br/>Synced structural mind maps with auto-generated client & review Word specs | [![Multi-End Interactive Prototypes](assets/showcase/04-multi-end-prototypes.png)](assets/showcase/04-multi-end-prototypes.png)<br/>Specialized agents for PC admin, mobile grid & dashboard prototypes |
+| **Three-Tier Asset Library & ROI Loop** | **Agent Hub & Sign-Off Governance** |
+| [![Three-Tier Asset Library & ROI Loop](assets/showcase/05-assets-and-roi-loop.png)](assets/showcase/05-assets-and-roi-loop.png)<br/>Solution tailoring, separated rules/workflows & reuse ROI tracking | [![Agent Hub & Sign-Off Governance](assets/showcase/06-agent-hub-and-governance.png)](assets/showcase/06-agent-hub-and-governance.png)<br/>9-agent pipeline configuration, snapshot lock gates & full audit trails |
+
+---
+
 ## Key Features
 
 - **Atomic Requirement Modeling (Atom / Version / Variant)**: Break software capabilities down into verifiable, estimable units with semantic versioning, configurable variants, and frozen baselines.

@@ -18,6 +18,18 @@
 
 ---
 
+## 产品预览
+
+| 产品全景概览 | 智能需求装配与清单矩阵 |
+| :---: | :---: |
+| [![产品全景概览](assets/showcase/01-product-overview.png)](assets/showcase/01-product-overview.png)<br/>一体化项目工作台与多租户独立空间 | [![智能需求装配与清单矩阵](assets/showcase/02-ai-assembly-scope.png)](assets/showcase/02-ai-assembly-scope.png)<br/>AI 对话澄清起盘、类 Excel 清单与五岗位工时核算 |
+| **实时结构导图与双版本需求文档** | **多端专职原型生成** |
+| [![实时结构导图与双版本需求文档](assets/showcase/03-mindmap-and-doc.png)](assets/showcase/03-mindmap-and-doc.png)<br/>功能导图同源联动，双口径文档与流程图自动成文 | [![多端专职原型生成](assets/showcase/04-multi-end-prototypes.png)](assets/showcase/04-multi-end-prototypes.png)<br/>PC 管理后台、移动端宫格与数据大屏分端并行生成 |
+| **三层标准资产体系与 ROI 闭环** | **智能体治理与企业级定稿审计** |
+| [![三层标准资产体系与 ROI 闭环](assets/showcase/05-assets-and-roi-loop.png)](assets/showcase/05-assets-and-roi-loop.png)<br/>方案裁剪、规则流程分库与复用收益测算 | [![智能体治理与企业级定稿审计](assets/showcase/06-agent-hub-and-governance.png)](assets/showcase/06-agent-hub-and-governance.png)<br/>9 节点智能体可视化配置、锁版门禁与审计留痕 |
+
+---
+
 ## 核心能力
 
 - **原子化需求建模（Atom / Version / Variant）**：把软件能力拆解为可独立验收、可估算工时的最小业务单元，支持语义化版本、配置变体与基线快照。
