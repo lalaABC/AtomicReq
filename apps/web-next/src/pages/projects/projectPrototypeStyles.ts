@@ -155,22 +155,6 @@ export const protoStyles = stylex.create({
   canvasFrameWrapDesktop: {
     width: '100%',
   },
-  canvasFrameWrapMobile: {
-    flex: '0 0 auto',
-    height: 'min(760px, 100%)',
-    maxHeight: '100%',
-    aspectRatio: '390 / 796',
-    maxWidth: '100%',
-    alignSelf: 'center',
-    backgroundColor: colorVars['--color-text-primary'],
-    borderRadius: '34px',
-    borderWidth: '8px',
-    borderStyle: 'solid',
-    borderColor: colorVars['--color-text-primary'],
-    boxShadow: '0 20px 48px rgba(15, 23, 42, 0.14)',
-    isolation: 'isolate',
-    transform: 'translateZ(0)',
-  },
   canvasFrameWrapAnnotate: {
     borderColor: colorVars['--color-accent'],
     borderWidth: '2px',
@@ -182,11 +166,6 @@ export const protoStyles = stylex.create({
     minHeight: 0,
     borderWidth: 0,
     display: 'block',
-  },
-  canvasIframeMobile: {
-    borderRadius: '26px',
-    overflow: 'hidden',
-    backgroundColor: colorVars['--color-background-card'],
   },
   demoSplitBody: {
     flex: 1,

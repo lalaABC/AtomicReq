@@ -1,5 +1,6 @@
 import { Spinner, VStack } from '@astryxdesign/core'
 import * as stylex from '@stylexjs/stylex'
+import { IPhoneFrame } from './IPhoneFrame'
 import { MobilePageSpecPanel } from './MobilePageSpecPanel'
 import { MobilePrototypeGridView } from './MobilePrototypeGridView'
 import { protoStyles } from './projectPrototypeStyles'
@@ -72,39 +73,58 @@ export function PrototypeStageArea({
         ) : (
           <VStack gap={0} xstyle={protoStyles.stageCanvasArea}>
             {frameSrc ? (
-              <VStack
-                gap={0}
-                xstyle={[
-                  protoStyles.canvasFrameWrap,
-                  viewportMode === 'mobile'
-                    ? protoStyles.canvasFrameWrapMobile
-                    : protoStyles.canvasFrameWrapDesktop,
-                  annotateMode && protoStyles.canvasFrameWrapAnnotate,
-                ]}
-              >
-                {pageSwitching && (
-                  <VStack gap={0} xstyle={protoStyles.pageSwitchBar} />
-                )}
-                <iframe
-                  ref={stageIframeRef}
-                  key={frameEpoch}
-                  title="项目原型预览"
-                  src={frameSrc}
-                  onLoad={() => {
-                    // 画布就绪：补发加载窗口期里暂存的切页/打点消息
-                    stageReadyRef.current = true
-                    const win = stageIframeRef.current?.contentWindow
-                    const pending = pendingStageMessagesRef.current
-                    pendingStageMessagesRef.current = []
-                    for (const message of pending)
-                      win?.postMessage(message, '*')
-                  }}
-                  {...stylex.props(
-                    protoStyles.canvasIframe,
-                    viewportMode === 'mobile' && protoStyles.canvasIframeMobile,
+              viewportMode === 'mobile' ? (
+                <IPhoneFrame isAnnotated={annotateMode}>
+                  {pageSwitching && (
+                    <VStack gap={0} xstyle={protoStyles.pageSwitchBar} />
                   )}
-                />
-              </VStack>
+                  <iframe
+                    ref={stageIframeRef}
+                    key={frameEpoch}
+                    title="项目原型预览"
+                    src={frameSrc}
+                    onLoad={() => {
+                      // 画布就绪：补发加载窗口期里暂存的切页/打点消息
+                      stageReadyRef.current = true
+                      const win = stageIframeRef.current?.contentWindow
+                      const pending = pendingStageMessagesRef.current
+                      pendingStageMessagesRef.current = []
+                      for (const message of pending)
+                        win?.postMessage(message, '*')
+                    }}
+                    {...stylex.props(protoStyles.canvasIframe)}
+                  />
+                </IPhoneFrame>
+              ) : (
+                <VStack
+                  gap={0}
+                  xstyle={[
+                    protoStyles.canvasFrameWrap,
+                    protoStyles.canvasFrameWrapDesktop,
+                    annotateMode && protoStyles.canvasFrameWrapAnnotate,
+                  ]}
+                >
+                  {pageSwitching && (
+                    <VStack gap={0} xstyle={protoStyles.pageSwitchBar} />
+                  )}
+                  <iframe
+                    ref={stageIframeRef}
+                    key={frameEpoch}
+                    title="项目原型预览"
+                    src={frameSrc}
+                    onLoad={() => {
+                      // 画布就绪：补发加载窗口期里暂存的切页/打点消息
+                      stageReadyRef.current = true
+                      const win = stageIframeRef.current?.contentWindow
+                      const pending = pendingStageMessagesRef.current
+                      pendingStageMessagesRef.current = []
+                      for (const message of pending)
+                        win?.postMessage(message, '*')
+                    }}
+                    {...stylex.props(protoStyles.canvasIframe)}
+                  />
+                </VStack>
+              )
             ) : (
               <VStack
                 gap={2}
