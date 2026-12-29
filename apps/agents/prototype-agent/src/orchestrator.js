@@ -13,6 +13,12 @@ import { PI_AGENT_DIR } from '../../shared/src/config.js'
 import { getIntOrFallback } from '../../shared/src/guard-rules.js'
 import { readAgentSkillDigest } from '../../shared/src/skills-loader.js'
 import {
+  channelForPageId,
+  extractAnchorSkeleton,
+  pickAnchorIndex,
+  splitAnchorAndRest,
+} from './anchor.js'
+import {
   attachConsoleTrace,
   createPrototypeSession,
   runFailure,
@@ -80,6 +86,13 @@ function createSemaphore(limit) {
   }
 }
 
+export {
+  channelForPageId,
+  extractAnchorSkeleton,
+  pickAnchorIndex,
+  splitAnchorAndRest,
+}
+
 export function skillForPageId(pageId) {
   const prefix = String(pageId || '')
     .trim()
@@ -88,16 +101,6 @@ export function skillForPageId(pageId) {
   if (prefix === 'M') return 'ui-mobile'
   if (prefix === 'C') return 'ui-screen'
   return 'ui-admin'
-}
-
-export function channelForPageId(pageId) {
-  const prefix = String(pageId || '')
-    .trim()
-    .slice(0, 1)
-    .toUpperCase()
-  if (prefix === 'M') return 'mobile'
-  if (prefix === 'C') return 'screen'
-  return 'admin'
 }
 
 function skillForChannel(channel, pageId) {
@@ -192,55 +195,6 @@ export function slicePromptForPage(
   return out.join('\n').trim()
 }
 
-export function extractAnchorSkeleton(html, maxLength = 2400) {
-  const raw = String(html || '')
-  if (!raw.trim()) return ''
-  const cleaned = raw
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
-    .replace(/<tbody\b([^>]*)>([\s\S]*?)<\/tbody>/gi, (_match, attrs, body) => {
-      const firstRow = body.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/i)
-      return firstRow
-        ? `<tbody${attrs}>${firstRow[0]}</tbody>`
-        : `<tbody${attrs}></tbody>`
-    })
-    .replace(/\s+/g, ' ')
-    .trim()
-  return cleaned.length > maxLength ? cleaned.slice(0, maxLength) : cleaned
-}
-
-/**
- * 按 channel（admin / mobile / screen / kiosk）分组，
- * 每端第 1 页作为锚点页 anchors，其余页面保留原顺序归入 rest。
- */
-export function splitAnchorAndRest(approvedPages = []) {
-  const anchors = []
-  const rest = []
-  const seenChannels = new Set()
-  for (const item of approvedPages || []) {
-    const pageId =
-      typeof item === 'string' ? item.trim() : String(item?.id || '').trim()
-    if (!pageId) continue
-    const rawChannel =
-      typeof item === 'object' && item?.channel
-        ? String(item.channel).trim().toLowerCase()
-        : ''
-    const channel =
-      rawChannel === 'admin' ||
-      rawChannel === 'mobile' ||
-      rawChannel === 'screen'
-        ? rawChannel
-        : channelForPageId(pageId)
-    if (!seenChannels.has(channel)) {
-      seenChannels.add(channel)
-      anchors.push(item)
-    } else {
-      rest.push(item)
-    }
-  }
-  return { anchors, rest }
-}
-
 function escapeRegExp(text) {
   return String(text || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
@@ -289,7 +243,7 @@ function extractPageMeta(prompt, pageId) {
 /**
  * 读项目记忆（范围红线/既定决策/豁免）；桥接失败时返回 null，静默跳过注入。
  */
-async function readProjectMemories(options, bridgeCall) {
+export async function readProjectMemories(options, bridgeCall) {
   try {
     const result = await (
       bridgeCall || ((p) => callBridge(p, { pythonPath: options.python }))
@@ -652,7 +606,8 @@ function resolvePageItem(raw, prompt) {
     rawChannel === 'admin' || rawChannel === 'mobile' || rawChannel === 'screen'
       ? rawChannel
       : meta.channel
-  return { pageId, channel, meta }
+  const navHidden = typeof raw === 'object' && raw?.navHidden === true
+  return { pageId, channel, meta, navHidden }
 }
 
 /**
@@ -856,8 +811,10 @@ export async function runConcurrentGeneration(options) {
 
     await Promise.all(
       [...buckets.entries()].map(async ([_ch, items]) => {
-        const [anchorItem, ...restItems] = items
-        if (!anchorItem) return
+        const anchorIdx = pickAnchorIndex(items)
+        if (anchorIdx < 0) return
+        const anchorItem = items[anchorIdx]
+        const restItems = items.filter((_, idx) => idx !== anchorIdx)
         const anchorOutcome = await sem.run(() => runPageTask(anchorItem, ''))
         const skeleton =
           anchorOutcome.ok && anchorOutcome.html

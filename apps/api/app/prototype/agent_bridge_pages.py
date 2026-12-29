@@ -168,6 +168,10 @@ def action_write_page(payload: dict) -> dict:
         route["icon"] = str(payload["icon"]).strip()
     if payload.get("moduleIcon"):
         route["moduleIcon"] = str(payload["moduleIcon"]).strip()
+    if payload.get("tabLabel"):
+        route["tabLabel"] = str(payload["tabLabel"]).strip()[:6]
+    if isinstance(payload.get("tabOrder"), int | float):
+        route["tabOrder"] = int(payload["tabOrder"])
     if nav_hidden:
         route["navHidden"] = True
 

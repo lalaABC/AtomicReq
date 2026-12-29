@@ -8,6 +8,7 @@ import {
   RENEW_RETRY_BACKOFF_MS,
   RENEW_RETRY_WINDOW_MS,
 } from './projectPrototypeModel'
+import { buildStageFrameSrc } from './prototypeStageHelpers'
 import type { PrototypeDirectoryState } from './usePrototypeDirectory'
 import type { PrototypeGenerationState } from './usePrototypeGenerationState'
 import type { PrototypeCoreState } from './usePrototypePanelCore'
@@ -34,6 +35,7 @@ export function usePrototypeStage(
   const [viewerBaseUrl, setViewerBaseUrl] = useState<string | null>(null)
   const [revisionTick, setRevisionTick] = useState(0)
   const [annotateMode, setAnnotateMode] = useState(false)
+  const [wireframeMode, setWireframeMode] = useState(false)
   const [presentMode, setPresentMode] = useState(false)
   const [mobileSpecOpen, setMobileSpecOpen] = useState(true)
   const [mobileViewMode, setMobileViewMode] = useState<'single' | 'grid'>(
@@ -54,7 +56,11 @@ export function usePrototypeStage(
   const [frameEpoch, setFrameEpoch] = useState(0)
   const [pageSwitching, setPageSwitching] = useState(false)
   const currentPageRef = useRef('')
-  const chromeModeRef = useRef({ annotate: false, present: false })
+  const chromeModeRef = useRef({
+    annotate: false,
+    present: false,
+    wireframe: false,
+  })
   const lockedPageSetRef = useRef<Set<string>>(new Set())
   const autoOpenedIdRef = useRef<string | null>(null)
   const stageIframeRef = useRef<HTMLIFrameElement | null>(null)
@@ -237,35 +243,39 @@ export function usePrototypeStage(
     })
   }, [annotateMode, presentMode, postToStage])
 
+  // 同步灰阶线框演示开关到预览壳（零重载、不改原 HTML 产物）
+  useEffect(() => {
+    postToStage({
+      source: 'proto-shell-host',
+      type: 'wireframe',
+      enabled: wireframeMode,
+    })
+  }, [wireframeMode, postToStage])
+
   // 每次渲染后同步最新快照（不在 render 期间写 ref），供 frameSrc 重建与流式事件回调读取
   useEffect(() => {
     currentPageRef.current = selectedPageId
-    chromeModeRef.current = { annotate: annotateMode, present: presentMode }
+    chromeModeRef.current = {
+      annotate: annotateMode,
+      present: presentMode,
+      wireframe: wireframeMode,
+    }
     hasFormalRoutesRef.current = (detailQuery.data?.routes?.length ?? 0) > 0
     lockedPageSetRef.current = lockedPageSet
   })
   // biome-ignore lint/correctness/useExhaustiveDependencies: frameEpoch 是手动触发画布整载重建的信号，不在 effect 体内读取
   useEffect(() => {
-    const params = new URLSearchParams()
-    if (currentPageRef.current) params.set('page', currentPageRef.current)
-    // 仅工作台嵌入态传 embed=1（隐藏 viewer 自带侧栏与外层手机框）；
-    // 纯净演示态不传 embed=1，让移动端保留 375×812 手机框居中展示而不被拉成宽屏平板
-    if (!chromeModeRef.current.present) {
-      params.set('embed', '1')
-    }
-    if (liveRunId) params.set('run_id', liveRunId)
-    if (chromeModeRef.current.annotate && !chromeModeRef.current.present) {
-      params.set('annotate', '1')
-    }
-    if (revisionTick > 0) params.set('rev', String(revisionTick))
-    const query = params.toString()
-    const next = viewerBaseUrl
-      ? `${viewerBaseUrl}${viewerBaseUrl.includes('?') ? '&' : '?'}${query}`
-      : null
-    // 画布即将整载（地址变化触发导航 / frameEpoch 变化触发 key 重挂载）：旧画布不再收消息
+    const next = buildStageFrameSrc({
+      viewerBaseUrl,
+      pageId: currentPageRef.current,
+      presentMode: chromeModeRef.current.present,
+      annotateMode: chromeModeRef.current.annotate,
+      wireframeMode: chromeModeRef.current.wireframe,
+      liveRunId,
+      revisionTick,
+    })
     stageReadyRef.current = false
     if (next !== frameSrc) {
-      // 地址变了：待发队列由新地址参数（page/annotate）接管
       pendingStageMessagesRef.current = []
     }
     setFrameSrc(next)
@@ -353,6 +363,8 @@ export function usePrototypeStage(
     setRevisionTick,
     annotateMode,
     setAnnotateMode,
+    wireframeMode,
+    setWireframeMode,
     presentMode,
     setPresentMode,
     mobileSpecOpen,

@@ -50,10 +50,22 @@ export function PrototypeDemoView({
     setMobileViewMode,
     frameEpoch,
     setFrameEpoch,
+    wireframeMode,
+    setWireframeMode,
     revisionTick,
     stageIframeRef,
+    stageReadyRef,
+    pendingStageMessagesRef,
     openPageFromGrid,
   } = stage
+
+  const flushStageMessages = () => {
+    stageReadyRef.current = true
+    const win = stageIframeRef.current?.contentWindow
+    const pending = pendingStageMessagesRef.current
+    pendingStageMessagesRef.current = []
+    for (const message of pending) win?.postMessage(message, '*')
+  }
 
   const hasMobileDemo =
     mobileDirectoryItems.length > 0 && Boolean(activePrototype?.id)
@@ -82,28 +94,39 @@ export function PrototypeDemoView({
                   </HStack>
                 }
                 endContent={
-                  <SegmentedControl
-                    label="演示视图"
-                    size="sm"
-                    value={mobileViewMode}
-                    onChange={(val) => {
-                      if (val === 'single' || val === 'grid') {
-                        setMobileViewMode(val)
-                        if (val === 'single') setFrameEpoch((e) => e + 1)
-                      }
-                    }}
-                  >
-                    <SegmentedControlItem
-                      value="single"
-                      label="单页交互"
-                      icon={<Icon icon={DevicePhoneMobileIcon} size="sm" />}
-                    />
-                    <SegmentedControlItem
-                      value="grid"
-                      label="宫格总览"
-                      icon={<Icon icon={Squares2X2Icon} size="sm" />}
-                    />
-                  </SegmentedControl>
+                  <HStack gap={2} vAlign="center">
+                    <SegmentedControl
+                      label="显示风格"
+                      size="sm"
+                      value={wireframeMode ? 'wireframe' : 'hifi'}
+                      onChange={(val) => setWireframeMode(val === 'wireframe')}
+                    >
+                      <SegmentedControlItem value="hifi" label="高保真" />
+                      <SegmentedControlItem value="wireframe" label="线框" />
+                    </SegmentedControl>
+                    <SegmentedControl
+                      label="演示视图"
+                      size="sm"
+                      value={mobileViewMode}
+                      onChange={(val) => {
+                        if (val === 'single' || val === 'grid') {
+                          setMobileViewMode(val)
+                          if (val === 'single') setFrameEpoch((e) => e + 1)
+                        }
+                      }}
+                    >
+                      <SegmentedControlItem
+                        value="single"
+                        label="单页交互"
+                        icon={<Icon icon={DevicePhoneMobileIcon} size="sm" />}
+                      />
+                      <SegmentedControlItem
+                        value="grid"
+                        label="宫格总览"
+                        icon={<Icon icon={Squares2X2Icon} size="sm" />}
+                      />
+                    </SegmentedControl>
+                  </HStack>
                 }
               />
             </StackItem>
@@ -117,6 +140,7 @@ export function PrototypeDemoView({
                 activePageId={selectedPageId}
                 liveRunId={liveRunId}
                 revisionTick={revisionTick}
+                wireframeMode={wireframeMode}
                 onSelectPage={openPageFromGrid}
               />
             ) : (
@@ -128,6 +152,7 @@ export function PrototypeDemoView({
                       title="项目原型预览"
                       key={frameEpoch}
                       src={frameSrc}
+                      onLoad={flushStageMessages}
                       {...stylex.props(protoStyles.canvasIframe)}
                     />
                   </IPhoneFrame>
@@ -148,6 +173,7 @@ export function PrototypeDemoView({
               title="项目原型预览"
               key={frameEpoch}
               src={frameSrc}
+              onLoad={flushStageMessages}
               {...stylex.props(protoStyles.canvasIframe)}
             />
           </VStack>

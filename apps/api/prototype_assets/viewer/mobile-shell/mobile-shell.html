@@ -426,6 +426,25 @@
     .mobile-shell:not([data-variant="h5"]) #h5RefreshBtn {
       display: none;
     }
+
+    /* ── 灰阶线框演示模式：保留全部原有圆角与层级，彻底去色去阴影 ── */
+    html[data-wireframe="1"] {
+      filter: grayscale(1);
+      --shell-bg: #f5f5f5;
+      --shell-surface: #ffffff;
+      --shell-text: #262626;
+      --shell-muted: #737373;
+      --shell-border: rgba(0, 0, 0, 0.08);
+      --shell-accent: #262626;
+      --shell-accent-soft: #ebebeb;
+    }
+    html[data-wireframe="1"] .shell-tabbar {
+      box-shadow: none;
+    }
+    html[data-wireframe="1"] .wechat-capsule {
+      border-color: rgba(0, 0, 0, 0.12);
+      background: #f5f5f5;
+    }
   </style>
 </head>
 <body>
@@ -533,6 +552,7 @@
 
       var runId = String(cfg.runId || urlParams.get('run_id') || '');
       var annotateEnabled = Boolean(cfg.annotate) || /[?&]annotate=1\b/.test(window.location.search);
+      var wireframeEnabled = urlParams.get('wireframe') === '1';
       var navItems = Array.isArray(cfg.navItems) ? cfg.navItems : [];
       var visibleItems = navItems.filter(function (item) { return item && !item.navHidden; });
       var tabItems = visibleItems.slice(0, 5);
@@ -727,6 +747,29 @@
         } catch (e) { /* 沙箱限制静默跳过 */ }
       }
 
+      function sendWireframeState(targetFrame) {
+        if (!targetFrame || !targetFrame.contentWindow) return;
+        var src = targetFrame.getAttribute('src') || '';
+        if (!src || src === 'about:blank') return;
+        try {
+          targetFrame.contentWindow.postMessage(
+            { source: 'proto-shell', type: 'wireframe-sync', enabled: wireframeEnabled },
+            '*'
+          );
+        } catch (e) { /* 沙箱限制静默跳过 */ }
+      }
+
+      function applyWireframeMode(enabled) {
+        wireframeEnabled = Boolean(enabled);
+        if (wireframeEnabled) {
+          document.documentElement.setAttribute('data-wireframe', '1');
+        } else {
+          document.documentElement.removeAttribute('data-wireframe');
+        }
+        sendWireframeState(frameEl);
+        if (pendingFrameEl) sendWireframeState(pendingFrameEl);
+      }
+
       function loadActiveFrame(cacheBust) {
         var item = findItemById(activePageId);
         var rawUrl = resolvePageUrl(item);
@@ -771,6 +814,7 @@
           frameEl = nextFrame;
           pendingFrameEl = null;
           sendAnnotateState(nextFrame);
+          sendWireframeState(nextFrame);
           if (oldFrame && oldFrame !== nextFrame && oldFrame.parentNode) {
             window.setTimeout(function () {
               if (oldFrame.parentNode) oldFrame.parentNode.removeChild(oldFrame);
@@ -852,9 +896,10 @@
         }
       });
 
-      // 内层页面加载完成时自动补发一次打点状态
+      // 内层页面加载完成时自动补发一次打点与线框状态
       frameEl.addEventListener('load', function () {
         sendAnnotateState(frameEl);
+        sendWireframeState(frameEl);
       });
 
       // 接收宿主与内层业务页消息
@@ -901,6 +946,11 @@
 
         if (data.type === 'reload-page') {
           reloadCurrentPage(data.pageId);
+          return;
+        }
+
+        if (data.type === 'wireframe') {
+          applyWireframeMode(Boolean(data.enabled));
         }
       });
 
@@ -913,6 +963,7 @@
 
       // 初始化
       applyVariantChrome();
+      applyWireframeMode(wireframeEnabled);
       renderTabBar();
 
       var initId = cfg.initialPage || urlParams.get('page') || '';

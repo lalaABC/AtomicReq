@@ -39,6 +39,7 @@ export function PrototypeStageArea({
     setFrameEpoch,
     pageSwitching,
     annotateMode,
+    wireframeMode,
     mobileSpecOpen,
     setMobileSpecOpen,
     revisionTick,
@@ -64,6 +65,7 @@ export function PrototypeStageArea({
             activePageId={selectedPageId}
             liveRunId={liveRunId}
             revisionTick={revisionTick}
+            wireframeMode={wireframeMode}
             onSelectPage={openPageFromGrid}
             onExitGrid={() => {
               setMobileViewMode('single')

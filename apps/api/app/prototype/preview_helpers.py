@@ -302,8 +302,48 @@ def _compact_tab_label(title: str, explicit: object = None) -> str:
     return text if len(text) <= 4 else _trim_long_tab_label(text)
 
 
+_TAB_HOME_KEYWORDS = ("首页", "主页", "工作台", "总览")
+_TAB_PROFILE_EXACT = frozenset(
+    {"我的", "个人", "个人中心", "个人主页", "个人资料", "我的主页", "账户", "设置"}
+)
+_TAB_PROFILE_SUFFIXES = ("个人中心", "个人主页", "个人资料", "我的主页", "账户中心", "账户设置")
+_TAB_SECONDARY_KEYWORDS = (
+    "管理",
+    "维护",
+    "配置",
+    "审批",
+    "审核",
+    "测评",
+    "详情",
+    "记录",
+    "表单",
+    "编辑",
+)
+
+
+def _mobile_tab_sort_key(item: dict[str, object], index: int) -> tuple[int, int, int]:
+    """按原生 App 惯例排底栏顺序：显式 tabOrder 优先，否则首页首位、核心居中、个人中心末位。"""
+    explicit_order = item.get("tabOrder")
+    if isinstance(explicit_order, int | float):
+        return (0, int(explicit_order), index)
+    title = str(item.get("title") or "").strip()
+    label = str(item.get("tabLabel") or "").strip()
+    if any(kw in title or kw in label for kw in _TAB_HOME_KEYWORDS):
+        return (1, 0, index)
+    if (
+        title in _TAB_PROFILE_EXACT
+        or label in _TAB_PROFILE_EXACT
+        or title.endswith(_TAB_PROFILE_SUFFIXES)
+        or label.endswith(_TAB_PROFILE_SUFFIXES)
+    ):
+        return (1, 3, index)
+    if any(kw in title or kw in label for kw in _TAB_SECONDARY_KEYWORDS):
+        return (1, 2, index)
+    return (1, 1, index)
+
+
 def build_mobile_nav_items(config: dict) -> list[dict[str, object]]:
-    """提取 channel == mobile 的页面项供 mobile-shell 渲染 TabBar 与标题。"""
+    """提取 channel == mobile 的页面项供 mobile-shell 渲染 TabBar 与标题（按 App 导航惯例排序）。"""
     nav_items: list[dict[str, object]] = []
     for _mod_title, mod_type, item in iter_pages(config):
         if page_channel(mod_type, item) != "mobile":
@@ -312,16 +352,28 @@ def build_mobile_nav_items(config: dict) -> list[dict[str, object]]:
         if not pid:
             continue
         title = str(item.get("title") or item.get("name") or pid)
-        nav_items.append(
-            {
-                "id": pid,
-                "title": title,
-                "tabLabel": _compact_tab_label(title, item.get("tabLabel")),
-                "file": page_filename(item),
-                "icon": _infer_mobile_icon(title, item.get("icon")),
-                "navHidden": is_nav_hidden(item),
-            }
+        nav_entry: dict[str, object] = {
+            "id": pid,
+            "title": title,
+            "tabLabel": _compact_tab_label(title, item.get("tabLabel")),
+            "file": page_filename(item),
+            "icon": _infer_mobile_icon(title, item.get("icon")),
+            "navHidden": is_nav_hidden(item),
+        }
+        if isinstance(item.get("tabOrder"), int | float):
+            nav_entry["tabOrder"] = int(item["tabOrder"])
+        nav_items.append(nav_entry)
+    # 仅重排可见底栏入口的相对槽位，保留 navHidden 独立页原本的位置索引
+    visible_positions = [idx for idx, item in enumerate(nav_items) if not item["navHidden"]]
+    sorted_visible = [
+        item
+        for _, item in sorted(
+            ((idx, nav_items[idx]) for idx in visible_positions),
+            key=lambda pair: _mobile_tab_sort_key(pair[1], pair[0]),
         )
+    ]
+    for pos, sorted_item in zip(visible_positions, sorted_visible, strict=True):
+        nav_items[pos] = sorted_item
     return nav_items
 
 

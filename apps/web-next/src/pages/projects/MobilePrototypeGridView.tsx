@@ -74,6 +74,7 @@ interface Props {
   activePageId: string
   liveRunId?: string | null
   revisionTick?: number
+  wireframeMode?: boolean
   onSelectPage: (pageId: string) => void
   onExitGrid?: () => void
 }
@@ -83,11 +84,13 @@ function buildMobileFrameUrl(
   pageId: string,
   liveRunId?: string | null,
   revisionTick?: number,
+  wireframeMode?: boolean,
 ): string {
   const params = new URLSearchParams()
   params.set('page', pageId)
   if (liveRunId) params.set('run_id', liveRunId)
   if (revisionTick) params.set('_rev', String(revisionTick))
+  if (wireframeMode) params.set('wireframe', '1')
   return `/prototype-mobile/${encodeURIComponent(prototypeId)}?${params.toString()}`
 }
 
@@ -99,6 +102,7 @@ export function MobilePrototypeGridView({
   activePageId,
   liveRunId,
   revisionTick,
+  wireframeMode,
   onSelectPage,
   onExitGrid,
 }: Props) {
@@ -152,6 +156,7 @@ export function MobilePrototypeGridView({
               page.id,
               liveRunId,
               revisionTick,
+              wireframeMode,
             )
             return (
               <ClickableCard
